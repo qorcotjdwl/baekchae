@@ -288,6 +288,7 @@ mark{background:var(--ink);color:#fff;border-radius:3px;padding:0 2px}
 .dsfs-p{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;overflow:auto}.dsfs-p img{max-width:100%;max-height:100%;object-fit:contain}
 .dsfs-a{position:absolute;top:50%;transform:translateY(-50%);background:none;border:none;color:#fff;font-size:44px;padding:8px}.dsfs-a.l{left:4px}.dsfs-a.r{right:4px}
 .dsfs-x{margin:12px 16px 20px;background:#fff;color:#111;border:none;border-radius:14px;padding:14px;font-size:17px;font-weight:800;font-family:inherit}
+.pbadge{display:inline-block;background:#111;color:#fff;padding:4px 10px;border-radius:6px;font-size:13px;font-weight:700;margin-bottom:8px}
 .seg{display:flex;gap:6px;background:#fff;border-radius:14px;padding:5px;margin-bottom:12px}.seg button{flex:1;border:none;background:none;border-radius:10px;padding:11px 0;font-weight:700;color:var(--sub);font-size:15px}.seg button small{font-weight:500;font-size:12px}.seg button.on{background:var(--ink);color:#fff}.cmts{margin:10px 0 0 36px}.cmts .ho{margin-bottom:8px}.inline>*{min-width:0}.pgrid{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:12px}.pgrid label{font-size:13px;color:var(--sub)}.pgrid input{min-width:0;width:100%;box-sizing:border-box;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:9px 6px;background:#fff}.tag{font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px}
 </style>
 </head>
@@ -541,10 +542,10 @@ function ensureMonth(){
     render();},fail));
   monthUnsubs.push(onSnapshot(query(collection(db,'attendance'),where('date','>=',s0),where('date','<=',e0)),snap=>{
     S.attendance=snap.docs.map(d=>{const x=d.data({serverTimestamps:'estimate'});return {id:d.id,...x,at:toIso(x.at),edits:x.edits||[]}}).sort((a,b)=>a.at<b.at?-1:1);
-    render();},fail));
+    render();setTimeout(()=>hoNag(false),400);},fail));
   monthUnsubs.push(onSnapshot(query(collection(db,'handovers'),where('date','>=',s0),where('date','<=',e0)),snap=>{
     S.handovers=snap.docs.map(d=>{const x=d.data({serverTimestamps:'estimate'});return {id:d.id,...x,at:toIso(x.at),edits:x.edits||[],re:x.re||{}}}).sort((a,b)=>a.at<b.at?-1:1);
-    render();},fail));
+    hoLoaded=true;render();setTimeout(()=>hoNag(false),400);},fail));
 }
 async function cleanupPhotos(){
   try{const old=Timestamp.fromMillis(Date.now()-PHOTO_DAYS*864e5);
@@ -561,7 +562,7 @@ let punchMsg=null; // {cls,text} 화면이 새로 그려져도 유지
 function showPunch(cls,text){punchMsg={cls,text,until:Date.now()+15000};const m=$('pm');if(m){m.className='msg show '+cls;m.textContent=text}}
 /* 출근 직후 인수인계 팝업 (닫기 없음, 보러 가기만) */
 function hoPopup(n,day){const o=document.createElement('div');o.className='hopop';
-  o.innerHTML=`<div class="hopop-b"><div class="t1">${hm(new Date().toISOString())} 출근 완료</div><div class="t2">인수인계부터 볼까요?</div>
+  o.innerHTML=`<div class="hopop-b"><div class="t1">${hm(new Date().toISOString())} 출근 중</div><div class="t2">인수인계부터 볼까요?</div>
   <div class="bx">아직 확인 안 한 인수인계<b>${n}건</b></div><button class="go" id="hogo">인수인계 보러 가기</button></div>`;
   document.body.appendChild(o);
   o.querySelector('#hogo').onclick=()=>{o.remove();tab='day';detail=true;cat='ho';viewDate=day;window.scrollTo(0,0);ensureMonth();render()};}
@@ -575,7 +576,7 @@ async function punch(type){
   }
   try{await addDoc(collection(db,'attendance'),{uid:myId,date:today,type,at:serverTimestamp(),dist,edits:[]});
     showPunch('ok',`${hm(new Date().toISOString())} ${type==='in'?'출근':'퇴근'} 완료`+(dist==null?' (시연 모드)':` · 매장까지 ${dist}m`));
-    if(type==='in'){const n=unseenOf(hosAround(today)).length;if(n)hoPopup(n,today)}
+    if(type==='in'){hoNagged.clear();setTimeout(()=>hoNag(true),300)}
   }catch(e){showPunch('err','저장 실패: '+(e.code||e.message))}
 }
 
@@ -842,14 +843,29 @@ function hoCard(h){const seen=REACT.filter(([k])=>(h.re[k]||[]).length);
   <button class="edit" data-edit="${h.id}">수정</button></div>
   ${seen.length?`<div class="seen">${seen.map(([k,e])=>e+' '+h.re[k].map(uname).join(', ')).join(' · ')}</div>`:'<div class="seen">아직 아무도 확인 안 함</div>'}</div>`;}
 /* 어제+오늘 인수인계 (마감 인수인계는 다음 날 아침에 보니까 어제 것도 같이) */
-const hosAround=date=>{const y=addDays(date,-1);return S.handovers.filter(h=>h.date===date||h.date===y)};
+/* 오후 6시 이후(새벽 5시 전 포함)에 쓴 인수인계는 다음 날 인수인계. 마감 넘기기는 그날 그대로 */
+const hoTgt=h=>{if(h.handoff)return h.date;const hr=new Date(h.at).getHours();return (hr>=18||hr<S.settings.cutoff)?addDays(h.date,1):h.date};
+const hosFor=date=>S.handovers.filter(h=>hoTgt(h)===date);
+const hosAround=date=>S.handovers.filter(h=>hoTgt(h)===date||h.date===date);
+const hoUnseen=date=>hosFor(date).filter(h=>h.by!==myId&&!(h.re.ok||[]).includes(myId));
+const DOWS=['일','월','화','수','목','금','토'];
+/* 확인할 때까지 알림: 출근 상태 + 오늘 볼 인수인계 중 확인 안 한 게 있으면 */
+let hoLoaded=false;const hoNagged=new Set();
+function hoNag(force){if(!me||!ready||!hoLoaded)return;const today=bizDate(new Date());
+  const att=S.attendance.filter(a=>a.date===today&&a.uid===myId),last=att[att.length-1];if(!last||last.type!=='in')return;
+  const L=hoUnseen(today);if(!L.length)return;if(!force&&L.every(h=>hoNagged.has(h.id)))return;
+  if(document.querySelector('.hopop')||(tab==='day'&&detail&&cat==='ho'&&viewDate===today))return;
+  L.forEach(h=>hoNagged.add(h.id));hoPopup(L.length,today);}
 const unseenOf=list=>list.filter(h=>!(h.re.ok||[]).includes(myId));
 /* 인수인계 종이 한 장 */
 const ampm=iso=>{const d=new Date(iso),h=d.getHours();return (h<5?'새벽':h<12?'오전':h<18?'오후':'밤')+' '+((h%12)||12)+':'+pad(d.getMinutes())};
-function paperEntry(h){const ok=h.re.ok||[],mine=ok.includes(myId);
-  return `<div class="pe">${h.item?`<div class="ptag">${esc(itemName(h.item))}</div>`:''}
+function paperEntry(h){const ok=h.re.ok||[],mine=ok.includes(myId),tg=hoTgt(h);
+  const moved=tg!==viewDate&&h.date===viewDate, prev=h.date!==viewDate;
+  const td=parse(tg),badge=moved?`내일(${td.getMonth()+1}/${td.getDate()} ${DOWS[td.getDay()]}) 인수인계`:prev?'어제 밤에 남긴 것':'';
+  const when=prev?DOWS[new Date(h.at).getDay()]+'요일 '+ampm(h.at):ampm(h.at);
+  return `<div class="pe">${badge?`<div class="pbadge">${badge}</div>`:''}${h.item?`<div class="ptag">${esc(itemName(h.item))}</div>`:''}
   <div class="ptx">${esc(h.text)}</div>
-  <div class="psg">— ${esc(uname(h.by))} 씀<small>${h.date!==viewDate?'어제 ':''}${ampm(h.at)}${h.edits.length?' · '+esc(uname(h.edits[h.edits.length-1].by))+' 고침':''}</small></div>
+  <div class="psg">— ${esc(uname(h.by))} 씀<small>${when}${h.edits.length?' · '+esc(uname(h.edits[h.edits.length-1].by))+' 고침':''}</small></div>
   <div class="pbar"><button class="pc ${mine?'on':''}" data-h="${h.id}" data-k="ok">✓ 확인${ok.length?' '+ok.length:''}</button>
   <span class="pwho">${ok.length?ok.map(uname).map(esc).join(' · '):'아직 아무도 확인 안 함'}</span>
   <button class="ped" data-edit="${h.id}">고치기</button></div></div>`;}
@@ -924,7 +940,7 @@ function renderDay(){
     <div class="t" style="font-size:12px;margin-bottom:6px">하나씩 체크하면서 할 것 · 사진 올리면 자동 체크 · 댓글은 다음 아침 근무자에게 인수인계로 전달돼요${isSun?'':'<br>쓰레기 마감은 일요일 항목이라 오늘 완료 개수에서 빠져요'}</div>
     ${DUTIES.cl.map(t=>itemRow(t,taskDone[t.id],hos.filter(h=>h.item===t.id))).join('')}</div>`;
   const working_n=people.filter(p=>p.cur).length;
-  const around=hosAround(viewDate), unseen=unseenOf(around).length;
+  const around=hosFor(viewDate), unseen=hoUnseen(viewDate).length;
   if(cat){
     if(cat==='ho') return renderPaper(d,dow,hosAround(viewDate));
     const titles={duty:'근무 체크',close:'마감',ho:'인수인계',clean:'청소',rpt:'마감 보고',rsv:'예약',docs:'자료 검색',trans:'번역'};
@@ -940,7 +956,7 @@ function renderDay(){
   else if(lastMine&&lastMine.type==='out'){state=`<div class="ph-line">퇴근 <b>${hm(lastMine.at)}</b> · 오늘 <b>${fmtMin(mine.min)}</b> 근무</div>`;}
   const hero=isToday?`<div class="ph"><div class="ph-t">지금</div><div class="ph-clock" id="clk">${nowHM()}</div>${state}${btn}
     <div class="msg ${pm?'show '+pm.cls:''}" id="pm">${pm?esc(pm.text):''}</div>
-    <div class="ph-sub">매장 반경 ${S.settings.radius}m 안에서만 눌려요${S.settings.demo?' · 시연 모드 켜짐':''}</div>${isToday&&working&&around.length?`<div class="hp"><div class="hph">출근하면 먼저 읽기 · 인수인계 ${around.length}건</div>${around.map(h=>{const ok=(h.re.ok||[]).includes(myId);return `<div class="hpi"><button class="hpt" data-cat="ho">${h.item?esc(itemName(h.item))+' · ':''}${esc(h.text)}</button><div class="hpm">${esc(uname(h.by))} 씀${h.date!==viewDate?' · 어제':''}<button class="pc ${ok?'on':''}" data-h="${h.id}" data-k="ok">✓ ${ok?'확인함':'확인'}</button></div></div>`}).join('')}</div>`:isToday&&working?`<div class="hp"><div class="hph hpnone"><span>인수인계 <span class="hpn">없음</span></span><button class="hpgo" data-cat="ho">남기러 가기 ›</button></div></div>`:''}</div>`:'';
+    <div class="ph-sub">매장 반경 ${S.settings.radius}m 안에서만 눌려요${S.settings.demo?' · 시연 모드 켜짐':''}</div>${isToday&&working&&around.length?`<div class="hp"><div class="hph">출근하면 먼저 읽기 · 인수인계 ${around.length}건</div>${around.map(h=>{const ok=(h.re.ok||[]).includes(myId);return `<div class="hpi"><button class="hpt" data-cat="ho">${h.item?esc(itemName(h.item))+' · ':''}${esc(h.text)}</button><div class="hpm">${esc(uname(h.by))} 씀${h.date!==viewDate?' · 어제 밤':''}<button class="pc ${ok?'on':''}" data-h="${h.id}" data-k="ok">✓ ${ok?'확인함':'확인'}</button></div></div>`}).join('')}</div>`:isToday&&working?`<div class="hp"><div class="hph hpnone"><span>인수인계 <span class="hpn">없음</span></span><button class="hpgo" data-cat="ho">남기러 가기 ›</button></div></div>`:''}</div>`:'';
   const left=list=>list.filter(t=>!taskDone[t.id]).length;
   const badge=(n,done='완료')=>n?`<span class="cnt-b">${n}</span>`:`<span class="done-t">${done}</span>`;
   const gasDoor=!(taskDone.cl_gas&&taskDone.cl_door);
@@ -970,7 +986,7 @@ const dayRef=()=>doc(db,'days',viewDate);
 function bindDay(){
   if(!detail){$('cover').onclick=()=>{detail=true;window.scrollTo(0,0);render()};return}
   const goBack=()=>{if(cat)cat=null;else{detail=false;viewDate=bizDate(new Date())}window.scrollTo(0,0);ensureMonth();render()};
-  const bk=$('back');if(bk)bk.onclick=()=>{if(cat==='ho'&&viewDate===bizDate(new Date())){const pend=unseenOf(hosAround(viewDate)).filter(h=>h.by!==myId);if(pend.length)return hoLeaveAsk(pend.map(h=>h.id),goBack)}goBack()};
+  const bk=$('back');if(bk)bk.onclick=()=>{if(cat==='ho'&&viewDate===bizDate(new Date())){const pend=hoUnseen(viewDate);if(pend.length)return hoLeaveAsk(pend.map(h=>h.id),goBack)}goBack()};
   document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{cat=b.dataset.cat;window.scrollTo(0,0);render()});
   if(!cat){$('prev').onclick=()=>{viewDate=addDays(viewDate,-1);ensureMonth();render()};$('next').onclick=()=>{viewDate=addDays(viewDate,1);ensureMonth();render()};
     $('gotoday').onclick=()=>{const t=bizDate(new Date());if(viewDate===t){detail=false}else viewDate=t;window.scrollTo(0,0);ensureMonth();render()};}
@@ -1269,6 +1285,12 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
   if(b.dataset.tab!=='admin')payView=false;tab=b.dataset.tab;if(tab==='month')viewMonth=viewDate.slice(0,7);window.scrollTo(0,0);ensureMonth();render()});
 let lastBiz=null;
 setInterval(()=>{const c=$('clk');if(c)c.textContent=nowHM()},15000);
+const BUILD='1795413653';
+async function verCheck(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
+  const a=document.activeElement;const typing=a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT');
+  if(m&&m[1]!==BUILD&&!typing)location.reload();}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){verCheck();setTimeout(()=>hoNag(true),600)}});
+setInterval(verCheck,10*60000);
 setInterval(()=>{if(!ready)return;const b=bizDate(new Date());if(b!==lastBiz){if(viewDate===lastBiz){viewDate=b;detail=false;cat=null;ensureMonth()}lastBiz=b;render()}},60000);
 
 </script>

@@ -1196,17 +1196,19 @@ async function exportPay(){
     r.list.forEach(dd=>{const d0=parse(dd.date);dd.pairs.forEach((p,i)=>det.push([uname(r.uid),dd.date,DOW[d0.getDay()],p.in?hm(p.in.at):'',p.out?hm(p.out.at):'',p.min??'',i===0?dd.paid/60:'',i===0?dd.flags.join(', '):'',dd.edited?'예':'']))})});
   sum.push([]);sum.push(['합계','','','',payRows.reduce((a,r)=>a+r.paidMin,0)/60,'',payRows.reduce((a,r)=>a+Math.round(r.paidMin/60*wage),0),'']);
   const name=`백채_알바시간_${payFrom}_${payTo}`;
+  const f0=parse(payFrom),t0=parse(payTo),per=payFrom.slice(0,7)===payTo.slice(0,7)?`${f0.getMonth()+1}월`:`${f0.getMonth()+1}/${f0.getDate()}~${t0.getMonth()+1}/${t0.getDate()}`;
+  const msg=[[`${per} 백채김치찌개 급여 입니다.`],[],...payRows.map(r=>[`${uname(r.uid)} ${Math.round(r.paidMin/60*wage).toLocaleString('ko-KR')}원`]),[],['입니다.']];
   try{
     if(!window.XLSX) await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
-    const wb=XLSX.utils.book_new(), used=new Set();
+    const wb=XLSX.utils.book_new(), used=new Set(['요약','날짜별 상세']);
+    const ws0=XLSX.utils.aoa_to_sheet(msg);ws0['!cols']=[{wch:34}];XLSX.utils.book_append_sheet(wb,ws0,'요약');
     payRows.forEach(r=>{let n=(uname(r.uid).replace(/[\\\/?*\[\]:]/g,'')||'직원').slice(0,28),k=n,i=2;while(used.has(k))k=n+i++;used.add(k);
       const ws=XLSX.utils.aoa_to_sheet(personLines(r,wage));ws['!cols']=[{wch:34}];XLSX.utils.book_append_sheet(wb,ws,k)});
-    const ws1=XLSX.utils.aoa_to_sheet(sum);ws1['!cols']=[{wch:10},{wch:8},{wch:14},{wch:16},{wch:12},{wch:8},{wch:12},{wch:12}];
     const ws2=XLSX.utils.aoa_to_sheet(det);ws2['!cols']=[{wch:10},{wch:11},{wch:5},{wch:7},{wch:7},{wch:12},{wch:14},{wch:20},{wch:7}];
-    XLSX.utils.book_append_sheet(wb,ws1,'요약');XLSX.utils.book_append_sheet(wb,ws2,'날짜별 상세');
+    XLSX.utils.book_append_sheet(wb,ws2,'날짜별 상세');
     XLSX.writeFile(wb,name+'.xlsx');toast('엑셀 파일을 받았어요');
   }catch(e){ // 엑셀 도구를 못 불러오면 CSV로
-    const csv='﻿'+[...payRows.flatMap(r=>[...personLines(r,wage),[],[]]),...sum,[],...det].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
+    const csv='﻿'+[...msg,[],[],...payRows.flatMap(r=>[...personLines(r,wage),[],[]]),...det].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');
     const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=name+'.csv';a.click();toast('CSV 파일로 받았어요 (엑셀로 열려요)');
   }
 }
@@ -1319,7 +1321,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
   if(b.dataset.tab!=='admin')payView=false;tab=b.dataset.tab;if(tab==='month')viewMonth=viewDate.slice(0,7);window.scrollTo(0,0);ensureMonth();render()});
 let lastBiz=null;
 setInterval(()=>{const c=$('clk');if(c)c.textContent=nowHM()},15000);
-const BUILD='1796041536';
+const BUILD='1796043199';
 async function verCheck(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   const a=document.activeElement;const typing=a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT');
   if(m&&m[1]!==BUILD&&!typing)location.reload();}catch(e){}}

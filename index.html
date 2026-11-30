@@ -289,6 +289,7 @@ mark{background:var(--ink);color:#fff;border-radius:3px;padding:0 2px}
 .dsfs-a{position:absolute;top:50%;transform:translateY(-50%);background:none;border:none;color:#fff;font-size:44px;padding:8px}.dsfs-a.l{left:4px}.dsfs-a.r{right:4px}
 .dsfs-x{margin:12px 16px 20px;background:#fff;color:#111;border:none;border-radius:14px;padding:14px;font-size:17px;font-weight:800;font-family:inherit}
 .pbadge{display:inline-block;background:#111;color:#fff;padding:4px 10px;border-radius:6px;font-size:13px;font-weight:700;margin-bottom:8px}
+.pmseg{display:flex;gap:4px;flex:none}.pmseg button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:600;color:var(--sub)}.pmseg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .seg{display:flex;gap:6px;background:#fff;border-radius:14px;padding:5px;margin-bottom:12px}.seg button{flex:1;border:none;background:none;border-radius:10px;padding:11px 0;font-weight:700;color:var(--sub);font-size:15px}.seg button small{font-weight:500;font-size:12px}.seg button.on{background:var(--ink);color:#fff}.cmts{margin:10px 0 0 36px}.cmts .ho{margin-bottom:8px}.inline>*{min-width:0}.pgrid{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:12px}.pgrid label{font-size:13px;color:var(--sub)}.pgrid input{min-width:0;width:100%;box-sizing:border-box;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:9px 6px;background:#fff}.tag{font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px}
 </style>
 </head>
@@ -1069,7 +1070,7 @@ async function loadPay(){
   payLoading=true;render();
   try{const snap=await getDocs(query(collection(db,'attendance'),where('date','>=',payFrom),where('date','<=',payTo)));
     const evs=snap.docs.map(d=>{const x=d.data();return {id:d.id,...x,at:toIso(x.at),edits:x.edits||[]}}).sort((a,b)=>a.at<b.at?-1:1);
-    payRows=computePay(evs);
+    payRows=computePay(evs.filter(e=>{const u=S.users.find(x=>x.id===e.uid);return !(u&&u.noPay)}));
   }catch(e){fail(e);payRows=[]}
   payLoading=false;render();
 }
@@ -1216,9 +1217,9 @@ function renderAdmin(){
   const att=S.attendance.filter(a=>a.date===viewDate), sc=S.schedule[viewDate]||[];
   return `
   <button class="tile" id="openpay"><span class="ic">💰</span><span class="tx"><b>알바시간 정리</b><small>직원별 근무시간·알바비 계산, 엑셀 다운로드</small></span><span class="ar">›</span></button>
-  <div class="card"><h3>시급 계산 방식 <span class="cnt">켜면 토·일 근무만 계산</span></h3>
-    ${S.users.filter(u=>u.status==='active').map(u=>`<div class="row"><div><div class="n">${esc(u.name)}</div><div class="t" style="font-size:12px">${u.weekendOnly?'주말(토·일)만 계산':'모든 날 계산'}</div></div><button class="wksw ${u.weekendOnly?'on':''}" data-wk="${u.id}" aria-label="주말만 계산"></button></div>`).join('')}
-    <div class="t" style="font-size:12px;color:var(--sub);margin-top:6px">출퇴근 기록은 그대로 남고, 알바시간 정리·엑셀에서만 빠져요</div></div>
+  <div class="card"><h3>시급 계산 방식</h3>
+    ${S.users.filter(u=>u.status==='active').map(u=>{const m=u.noPay?2:u.weekendOnly?1:0;return `<div class="row"><div><div class="n">${esc(u.name)}</div><div class="t" style="font-size:12px">${['모든 날 계산','주말(토·일)만 계산','직원 · 시간 계산 안 함'][m]}</div></div><div class="pmseg">${['모든 날','주말만','직원'].map((t,i)=>`<button class="${i===m?'on':''}" data-pm="${u.id}|${i}">${t}</button>`).join('')}</div></div>`}).join('')}
+    <div class="t" style="font-size:12px;color:var(--sub);margin-top:6px">직원은 알바시간 정리·엑셀·시급에서 빠져요 (주말·평일 모두). 출퇴근 기록은 그대로 남아요</div></div>
   <div class="card"><h3>가입 승인 대기 <span class="cnt">${pend.length}명</span></h3>
     ${pend.length?pend.map(u=>`<div class="row"><div class="n">${esc(u.name)}</div><div class="inline" style="flex:none"><button class="btn sm ghost" data-rej="${u.id}">거절</button><button class="btn sm green" data-ok="${u.id}">승인</button></div></div>`).join(''):'<div class="t">대기 중인 신청이 없어요.</div>'}</div>
   <div class="card"><h3>직원 <span class="cnt">${act.length}/${MAX_STAFF}명</span></h3>
@@ -1242,7 +1243,8 @@ function renderAdmin(){
   <div class="card"><h3>내 비밀번호</h3><button class="btn ghost full" id="mypin">관리자 비밀번호 바꾸기</button></div>`;
 }
 function bindAdmin(){
-  document.querySelectorAll('[data-wk]').forEach(b=>b.onclick=()=>{const u=S.users.find(x=>x.id===b.dataset.wk);if(!u)return;updateDoc(doc(db,'users',u.id),{weekendOnly:!u.weekendOnly}).then(()=>toast(u.name+(u.weekendOnly?': 모든 날 계산':': 주말만 계산'))).catch(fail)});
+  document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{const [id,i]=b.dataset.pm.split('|'),u=S.users.find(x=>x.id===id);if(!u)return;const m=+i;
+    updateDoc(doc(db,'users',u.id),{weekendOnly:m===1,noPay:m===2}).then(()=>toast(u.name+': '+['모든 날 계산','주말만 계산','직원 · 시간 계산 안 함'][m])).catch(fail)});
   if(payView) return bindPay();
   $('openpay').onclick=()=>{payView=true;payRows=null;window.scrollTo(0,0);render();loadPay()};
   document.querySelectorAll('[data-ok]').forEach(b=>b.onclick=()=>{if(activeStaff().length>=MAX_STAFF){toast('직원은 최대 '+MAX_STAFF+'명이에요');return}
@@ -1317,7 +1319,7 @@ document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{
   if(b.dataset.tab!=='admin')payView=false;tab=b.dataset.tab;if(tab==='month')viewMonth=viewDate.slice(0,7);window.scrollTo(0,0);ensureMonth();render()});
 let lastBiz=null;
 setInterval(()=>{const c=$('clk');if(c)c.textContent=nowHM()},15000);
-const BUILD='1795413653';
+const BUILD='1796030818';
 async function verCheck(){try{const t=await (await fetch(location.pathname+'?v='+Date.now(),{cache:'no-store'})).text();const m=t.match(/const BUILD='(\d+)'/);
   const a=document.activeElement;const typing=a&&(a.tagName==='TEXTAREA'||a.tagName==='INPUT');
   if(m&&m[1]!==BUILD&&!typing)location.reload();}catch(e){}}

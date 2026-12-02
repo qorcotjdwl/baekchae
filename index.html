@@ -1177,8 +1177,15 @@ function editPair(uid,date,p){
     <div class="pgrid"><label>출근</label><input type="date" id="ein_d" value="${dIn}"><input type="time" id="ein_t" value="${p.in?hm(p.in.at):''}">
     <label>퇴근</label><input type="date" id="eout_d" value="${dOut}"><input type="time" id="eout_t" value="${p.out?hm(p.out.at):''}"></div>
     <div class="t" style="font-size:12px;color:var(--amber);margin-bottom:10px">자정 넘어 퇴근했으면 퇴근 날짜를 다음 날로. 고치면 원래 시간이 기록에 남아요.</div>
-    <div class="inline"><button class="btn ghost" id="ec2">취소</button><button class="btn" id="es2">저장</button></div>`);
+    <div class="inline"><button class="btn ghost" id="ec2">취소</button><button class="btn" id="es2">저장</button></div>
+    ${p.in||p.out?`<div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">${p.in?`<button class="btn ghost full" data-edel="in" style="margin-bottom:8px">출근 ${hm(p.in.at)} 기록 삭제</button>`:''}${p.out?`<button class="btn ghost full" data-edel="out" style="margin-bottom:8px">퇴근 ${hm(p.out.at)} 기록 삭제</button>`:''}${p.in&&p.out?`<button class="btn ghost full" data-edel="both">이 근무(출근+퇴근) 통째로 삭제</button>`:''}
+      <div class="t" style="font-size:12px;color:var(--sub);margin-top:6px">중복으로 찍힌 기록을 지울 때 써요. 한 번 더 눌러야 지워지고, 지우면 되돌릴 수 없어요.</div></div>`:''}`);
   $('ec2').onclick=closeSheet;
+  document.querySelectorAll('[data-edel]').forEach(b=>b.onclick=async()=>{
+    if(!b.dataset.sure){document.querySelectorAll('[data-edel]').forEach(x=>{delete x.dataset.sure;x.style.cssText=x.style.cssText.replace(/background[^;]*;?|color[^;]*;?/g,'');x.textContent=x.dataset.lbl||x.textContent});
+      b.dataset.lbl=b.textContent;b.dataset.sure='1';b.textContent='정말 지울까요? 한 번 더 누르면 삭제';b.style.background='var(--ink)';b.style.color='#fff';return}
+    const k=b.dataset.edel,ids=[k!=='out'&&p.in&&p.in.id,k!=='in'&&p.out&&p.out.id].filter(Boolean);
+    try{for(const id of ids)await deleteDoc(doc(db,'attendance',id));closeSheet();toast('지웠어요');loadPay()}catch(e){fail(e)}});
   $('es2').onclick=async()=>{
     const mk=(d,t)=>t?Timestamp.fromDate(new Date(d+'T'+t+':00')):null;
     const tin=mk($('ein_d').value,$('ein_t').value), tout=mk($('eout_d').value,$('eout_t').value);

@@ -1076,8 +1076,9 @@ async function loadPay(){
   payLoading=false;render();
 }
 const HALF=30*60000;
-const roundIn=iso=>{const t=Math.floor(new Date(iso).getTime()/60000)*60000;return new Date(Math.ceil(t/HALF)*HALF).toISOString()};
-const roundOut=iso=>{const t=Math.floor(new Date(iso).getTime()/60000)*60000;return new Date(Math.floor(t/HALF)*HALF).toISOString()};
+// 가장 가까운 정각·30분으로 맞춤(초는 버림). 딱 15분 차이면 사장님이 판단 → 우선 내림 + ⚠ 표시
+const roundNear=iso=>{const t=Math.floor(new Date(iso).getTime()/60000)*60000,r=t%HALF,base=t-r;
+  return {iso:new Date(r>15*60000?base+HALF:base).toISOString(),tie:r===15*60000}};
 function computePay(evs){
   const by={};
   evs.forEach(e=>{((by[e.uid]=by[e.uid]||{})[e.date]=by[e.uid][e.date]||[]).push(e)});
@@ -1088,8 +1089,8 @@ function computePay(evs){
         else { if(cur){pairs.push({in:cur,out:e});cur=null} else {pairs.push({in:null,out:e});flags.push('출근 누락')} } });
       if(cur){pairs.push({in:cur,out:null});flags.push('퇴근 기록 없음')}
       let min=0,paid=0;pairs.forEach(p=>{if(p.in&&p.out){p.min=Math.round((new Date(p.out.at)-new Date(p.in.at))/60000);min+=p.min;
-        // 출근은 다음 정각·30분으로 올림, 퇴근은 바로 전 정각·30분으로 내림 (초는 버림)
-        const ri=roundIn(p.in.at), ro=roundOut(p.out.at);p.rin=ri;p.rout=ro;p.paid=Math.max(0,Math.round((new Date(ro)-new Date(ri))/60000));paid+=p.paid}});
+        const ri=roundNear(p.in.at), ro=roundNear(p.out.at);p.rin=ri.iso;p.rout=ro.iso;p.paid=Math.max(0,Math.round((new Date(ro.iso)-new Date(ri.iso))/60000));paid+=p.paid;
+        if(ri.tie)flags.push(`출근 ${hm(p.in.at)} 딱 중간 — 정해주세요`);if(ro.tie)flags.push(`퇴근 ${hm(p.out.at)} 딱 중간 — 정해주세요`)}});
       const edited=days[date].some(e=>e.edits.length);
       return {date,pairs,min,paid,flags,edited};
     });
@@ -1113,7 +1114,7 @@ function renderPay(){
     <div class="inline"><input type="date" id="pf" value="${payFrom}" style="border:1px solid var(--line);border-radius:10px;padding:8px"><input type="date" id="pt" value="${payTo}" style="border:1px solid var(--line);border-radius:10px;padding:8px"></div>
     <button class="btn full" id="pgo" style="margin-top:10px">${payRows?'다시 계산':'계산하기'}</button>
     <div class="inline" style="margin-top:12px;align-items:center"><label style="font-size:13px;color:var(--sub);flex:none">시급(주휴 포함)</label><input id="pw" inputmode="numeric" value="${wage}" style="border:1px solid var(--line);border-radius:10px;padding:8px"><button class="btn sm ghost" id="pws" style="flex:none">저장</button></div>
-    <div class="t" style="font-size:12px;color:var(--sub);margin-top:8px;line-height:1.5"><b>출근은 올림, 퇴근은 내림</b>으로 30분 단위에 맞춰 계산해요. 예) 9시 57분 출근 → 10시, 2시 35분 퇴근 → 2시 30분. 출퇴근이 빠진 날은 ⚠️ 표시되고, 수정을 눌러 고치면 바로 반영돼요.</div>
+    <div class="t" style="font-size:12px;color:var(--sub);margin-top:8px;line-height:1.5">출근·퇴근 모두 <b>가장 가까운 정각이나 30분</b>으로 맞춰 계산해요. 예) 9시 57분 → 10시, 4시 37분 → 4시 30분. <b>딱 중간(4시 15분, 4시 45분 등)</b>이거나 출퇴근이 빠진 날은 ⚠️ 표시돼요(중간은 우선 내림으로 계산). 수정을 눌러 시간을 정하면 바로 반영돼요.</div>
     <button class="btn ghost full" id="pinfo" style="margin-top:10px">직원 주민번호·계좌번호 (내 휴대폰에만 저장)</button>
   </div>
   ${payLoading?'<div class="card t">불러오는 중…</div>':payRows?`

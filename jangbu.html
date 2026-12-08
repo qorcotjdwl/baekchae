@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="백채 장부">
+<title>백채 장부</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#f2f4f6;--card:#fff;--ink:#191f28;--sub:#8b95a1;--line:#e5e8eb;--gray:#f2f4f6;--blue:#3182f6;--red:#e5484d}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:Pretendard,'Noto Sans KR',system-ui,sans-serif;font-size:16px;font-variant-numeric:tabular-nums}
+button{font-family:inherit;font-size:inherit;color:inherit;cursor:pointer;border:none;background:none;padding:0}
+input{font-family:inherit;font-size:17px;color:var(--ink)}
+.app{max-width:520px;margin:0 auto;min-height:100vh;padding:12px 12px 40px}
+.card{background:var(--card);border-radius:18px;overflow:hidden;margin-bottom:10px}
+.pad{padding:20px}
+.sub{color:var(--sub)}.b{font-weight:700}.blue{color:var(--blue)}.red{color:var(--red)}
+.top{display:flex;align-items:center;justify-content:space-between;padding:6px 4px 12px}
+.top button{font-size:15px;color:var(--sub);padding:8px 4px}
+.gb,.pb{border-radius:12px;padding:16px 0;text-align:center;font-weight:700;font-size:16px;width:100%}
+.gb{background:var(--gray)}.pb{background:var(--ink);color:#fff}
+.gb:active,.pb:active{opacity:.75}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.ln{display:flex;justify-content:space-between;align-items:center;padding:8px 0}
+.ln.rule{border-bottom:1px solid #d1d6db}
+.ln.big{font-size:19px;font-weight:700}
+.search{width:100%;border:none;background:var(--gray);border-radius:14px;padding:16px 18px;font-size:18px;outline:none}
+.search::placeholder{color:#b0b8c1}
+.res{display:flex;justify-content:space-between;width:100%;padding:16px 20px;text-align:left;font-size:17px}
+.res:active,.it:active{background:var(--gray)}
+.dh{padding:14px 20px 4px;font-size:13px;color:var(--sub)}
+.it{display:flex;justify-content:space-between;align-items:flex-start;width:100%;padding:10px 20px;text-align:left}
+.it .r{text-align:right}.it .bal{font-size:13px;font-weight:700;margin-top:2px}
+.sep{height:10px;background:var(--bg)}
+.amt{background:var(--gray);border-radius:12px;padding:15px 0;text-align:center;font-size:16px;width:100%}
+.amt.on{box-shadow:inset 0 0 0 2px var(--ink);font-weight:700}
+.in{width:100%;border:none;border-bottom:2px solid var(--ink);padding:10px 0;font-size:20px;outline:none;background:none;border-radius:0}
+.in.right{text-align:right}
+.in.small{font-size:16px;border-bottom-width:1px;border-color:#d1d6db}
+.lbl{font-size:13px;color:var(--sub);margin-top:14px}
+.drop{background:var(--gray);border-radius:14px;min-height:150px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:var(--sub);position:relative;padding:16px}
+.drop.over{box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop img{max-width:100%;max-height:220px;border-radius:8px}
+.link{display:block;width:100%;text-align:center;font-size:14px;color:var(--sub);padding:14px 0}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;padding:0 10px 12px}
+.cal .h{text-align:center;font-size:12px;color:var(--sub);padding:6px 0}
+.cal .c{min-height:52px;border-radius:8px;padding:4px 2px;text-align:center;font-size:14px}
+.cal .c small{display:block;font-size:10.5px;line-height:1.3;white-space:nowrap;overflow:hidden}
+.cal .c.on{background:var(--gray);box-shadow:inset 0 0 0 1.5px var(--ink)}
+.cmp{display:grid;grid-template-columns:34% 33% 33%;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.cmp:last-child{border-bottom:none}
+.hist{font-size:13px;color:var(--sub);line-height:1.7;margin-top:6px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:20px}
+.modal.show{display:flex}
+.sheet{background:#fff;border-radius:20px;padding:24px 20px 20px;width:100%;max-width:400px}
+.toast{position:fixed;left:50%;bottom:40px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:22px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:30;white-space:nowrap}
+.toast.show{opacity:1}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:18px}
+.keys button{background:#fff;border-radius:12px;padding:18px 0;font-size:22px;font-weight:600}
+.dots{display:flex;gap:14px;justify-content:center;margin:20px 0 4px}
+.dots i{width:14px;height:14px;border-radius:50%;background:#d1d6db}.dots i.on{background:var(--ink)}
+.warn{font-size:13px;color:var(--sub);margin-top:6px}
+.warn.stop{color:var(--red)}
+.busy{opacity:.5;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, onSnapshot, arrayUnion } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+/* ===== Firebase (근무일지와 같은 창고, 장부 칸만 따로) ===== */
+const fb = initializeApp({
+  apiKey: "AIzaSyAUfcqTBBs-ddf1aqal3vYwiVDQU3_jqS4",
+  authDomain: "baekchae-dc886.firebaseapp.com",
+  projectId: "baekchae-dc886",
+  storageBucket: "baekchae-dc886.firebasestorage.app",
+  messagingSenderId: "706374234401",
+  appId: "1:706374234401:web:cac1753b189523934cce60"
+});
+const auth = getAuth(fb), db = getFirestore(fb);
+
+/* ===== 도우미 ===== */
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today = () => ymd(new Date());
+const DOW = ['일','월','화','수','목','금','토'];
+const won = n => (n<0?'-':'')+Math.abs(Math.round(n)).toLocaleString('ko-KR')+'원';
+const num = n => (n<0?'-':'')+Math.abs(Math.round(n)).toLocaleString('ko-KR');
+const sign = (t,a) => (t==='in'?'+':'-')+num(a)+'원';
+const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s||'').replace(/\s+/g,'').toLowerCase();
+const toInt = s => parseInt(String(s).replace(/[^\d]/g,''),10)||0;
+const dayLabel = s => { const [y,m,d]=s.split('-').map(Number); const w=new Date(y,m-1,d).getDay(); return `${m}월 ${d}일 ${DOW[w]}요일`; };
+const stamp = iso => { const d=new Date(iso); return `${d.getMonth()+1}월 ${d.getDate()}일 ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2200)}
+const fail = e => { console.error(e); toast(e.code==='permission-denied'?'잠겨 있어요. 비밀번호를 다시 넣어 주세요':'저장하지 못했어요. 인터넷을 확인해 주세요'); if(e.code==='permission-denied') lock(); };
+function modal(h){$('sheet').innerHTML=h;$('modal').classList.add('show')}
+function closeModal(){$('modal').classList.remove('show')}
+
+/* ===== 상태 ===== */
+const S = { companies:[], entries:[] };
+let unsubs=[], v={name:'home'}, stack=[], unlocked=false;
+
+/* 회사별 내역: 날짜 → 입력 순서로 줄 세우고 남은 금액 누적 */
+function rows(cid){
+  let bal=0;
+  return S.entries.filter(e=>e.cid===cid&&!e.deleted)
+    .sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts)
+    .map(e=>{bal+=e.type==='in'?e.amount:-e.amount;return {...e,bal}});
+}
+const balOf = cid => rows(cid).reduce((a,e)=>e.bal,0);
+const comp = cid => S.companies.find(c=>c.id===cid);
+
+/* ===== 화면 이동 (상세 보기 → 돌아오면 입력하던 내용 그대로) ===== */
+function go(next){ stack.push(v); v=next; window.scrollTo(0,0); render(); }
+function back(){ v=stack.pop()||{name:'home'}; window.scrollTo(0,0); render(); }
+function home(){ stack=[]; v={name:'home'}; window.scrollTo(0,0); render(); }
+
+/* ===== 시작: 익명 접속 → 이 기기가 열려 있는지 확인 ===== */
+$('app').innerHTML='<div class="pad sub" style="text-align:center;padding-top:120px">연결 중…</div>';
+onAuthStateChanged(auth, async u=>{
+  if(!u){ try{ await signInAnonymously(auth); }catch(e){ $('app').innerHTML='<div class="pad" style="text-align:center;padding-top:120px">서버에 연결하지 못했어요.<br><span class="sub">인터넷 연결을 확인해 주세요.</span></div>'; } return; }
+  try{
+    const meta=await getDoc(doc(db,'ledgerMeta','main'));
+    if(!meta.exists()) return renderLock('setup');
+    const s=await getDoc(doc(db,'ledgerSessions',u.uid));
+    if(s.exists()) return start();
+  }catch(e){ console.warn(e); }
+  renderLock('unlock');
+});
+function start(){
+  unlocked=true;
+  unsubs.forEach(f=>f());
+  unsubs=[
+    onSnapshot(collection(db,'ledgerCompanies'),s=>{S.companies=s.docs.map(d=>({id:d.id,...d.data()}));render(true);},e=>{if(e.code==='permission-denied')lock();}),
+    onSnapshot(collection(db,'ledgerEntries'),s=>{S.entries=s.docs.map(d=>({id:d.id,...d.data()}));render(true);},e=>{if(e.code==='permission-denied')lock();})
+  ];
+  render();
+}
+function lock(){ if(!unlocked)return; unlocked=false; unsubs.forEach(f=>f()); unsubs=[]; closeModal(); renderLock('unlock'); }
+
+/* ===== 잠금 화면 (매장 공용 비밀번호 4자리) ===== */
+function renderLock(mode, step=1, first=''){
+  let code='';
+  const title = mode==='setup' ? (step===1?'매장 공용 비밀번호를 정해 주세요':'한 번 더 눌러 주세요') : mode==='change' ? (step===1?'새 비밀번호 4자리':'한 번 더 눌러 주세요') : '비밀번호를 눌러 주세요';
+  $('app').innerHTML=`<div style="padding:80px 8px 0;text-align:center">
+    <div class="b" style="font-size:28px">백채 장부</div>
+    <div class="sub" style="margin-top:10px">${title}</div>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="warn stop" id="lmsg" style="min-height:20px"></div>
+    <div class="keys" style="max-width:320px;margin:18px auto 0">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-k="${n}">${n}</button>`).join('')}
+      <button data-k="x" style="font-size:15px">${mode==='change'?'취소':''}</button><button data-k="0">0</button><button data-k="del" style="font-size:15px">지우기</button></div></div>`;
+  const dots=()=>$('dots').querySelectorAll('i').forEach((d,i)=>d.classList.toggle('on',i<code.length));
+  $('app').querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
+    const k=b.dataset.k;
+    if(k==='x'){ if(mode==='change') render(); return; }
+    if(k==='del'){ code=code.slice(0,-1); dots(); return; }
+    if(code.length>=4) return;
+    code+=k; dots(); $('lmsg').textContent='';
+    if(code.length<4) return;
+    const uid=auth.currentUser.uid;
+    if(mode==='setup'||mode==='change'){
+      if(step===1) return renderLock(mode,2,code);
+      if(code!==first){ renderLock(mode,1); $('lmsg').textContent='두 번 누른 번호가 달라요. 처음부터 다시 눌러 주세요'; return; }
+      try{
+        if(mode==='setup'){
+          await setDoc(doc(db,'ledgerPin','main'),{pin:code});
+          await setDoc(doc(db,'ledgerSessions',uid),{pin:code});
+          await setDoc(doc(db,'ledgerMeta','main'),{setup:true});
+          start(); toast('비밀번호를 정했어요');
+        }else{
+          await setDoc(doc(db,'ledgerPin','main'),{pin:code});
+          await setDoc(doc(db,'ledgerSessions',uid),{pin:code});
+          render(); toast('비밀번호를 바꿨어요. 다른 기기는 새 번호로 다시 열어 주세요');
+        }
+      }catch(e){ console.error(e); renderLock(mode,1); $('lmsg').textContent='저장하지 못했어요. 잠시 후 다시 해 주세요'; }
+      return;
+    }
+    try{ await setDoc(doc(db,'ledgerSessions',uid),{pin:code}); start(); }
+    catch(e){ code=''; dots(); $('lmsg').textContent=e.code==='permission-denied'?'비밀번호가 달라요':'연결이 안 돼요. 다시 눌러 주세요'; }
+  });
+}
+
+/* ===== 1·2. 첫 화면 + 검색 ===== */
+function resHtml(){
+  const q=v.q||''; if(!q.trim()) return '';
+  const list=S.companies.filter(c=>norm(c.name).includes(norm(q))).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+  return `<div class="card">${list.length?list.map(c=>`<button class="res" data-c="${c.id}"><span>${esc(c.name)}</span><span class="b">${won(balOf(c.id))}</span></button>`).join(''):`<div class="pad sub" style="text-align:center">'${esc(q)}'(이)가 들어간 회사가 없어요<br><button class="b" style="color:var(--ink);margin-top:10px" id="newq">'${esc(q.trim())}' 새로 등록하기</button></div>`}</div>`;
+}
+function bindRes(){
+  document.querySelectorAll('#resbox [data-c]').forEach(b=>b.onclick=()=>go({name:'company',cid:b.dataset.c}));
+  const nq=$('newq'); if(nq) nq.onclick=()=>go({name:'new',cname:v.q.trim()});
+}
+function vHome(){
+  const q=v.q||'';
+  return `<div class="card" style="padding:56px 20px 24px;text-align:center;margin-top:40px">
+    <div class="b" style="font-size:30px;margin-bottom:22px">백채 장부</div>
+    <input class="search" id="q" placeholder="검색어를 입력해 주세요" value="${esc(q)}" autocomplete="off">
+    <div class="sub" style="margin-top:18px;font-size:14px"><button id="newc">새 회사 등록</button> · <button id="all">전체 목록</button></div>
+  </div>
+  <div id="resbox">${resHtml()}</div>
+  <button class="link" id="chpin" style="margin-top:30px;font-size:13px">비밀번호 바꾸기</button>`;
+}
+function bHome(){
+  const q=$('q');
+  q.oninput=()=>{v.q=q.value;$('resbox').innerHTML=resHtml();bindRes();};
+  q.onkeydown=e=>{if(e.key==='Enter'){const f=document.querySelector('[data-c]');if(f)f.click();}};
+  if(!('ontouchstart' in window)&&!v.q) q.focus();
+  $('newc').onclick=()=>go({name:'new',cname:''});
+  $('all').onclick=()=>go({name:'all'});
+  bindRes();
+  $('chpin').onclick=()=>renderLock('change');
+}
+function vAll(){
+  const list=[...S.companies].sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+  return `<div class="top"><button id="bk">‹ 처음으로</button><span class="sub" style="font-size:14px">${list.length}곳</span></div>
+  <div class="card">${list.map(c=>`<button class="res" data-c="${c.id}"><span>${esc(c.name)}</span><span class="b">${won(balOf(c.id))}</span></button>`).join('')||'<div class="pad sub" style="text-align:center">아직 등록한 회사가 없어요</div>'}</div>`;
+}
+
+/* ===== 3. 회사 장부 (+ 달력) ===== */
+function vCompany(){
+  const c=comp(v.cid); if(!c) return `<div class="top"><button id="bk">‹ 뒤로</button></div><div class="card pad sub">회사를 찾을 수 없어요</div>`;
+  const r=rows(c.id), bal=r.length?r[r.length-1].bal:0;
+  let body='';
+  if(v.cal){
+    const m=v.month||today().slice(0,7), [y,mm]=m.split('-').map(Number);
+    const first=new Date(y,mm-1,1).getDay(), days=new Date(y,mm,0).getDate();
+    const sum={}; r.forEach(e=>{if(e.date.startsWith(m)){const s=sum[e.date]||(sum[e.date]={in:0,use:0});s[e.type]+=e.amount;}});
+    let cells=''; for(let i=0;i<first;i++) cells+='<div></div>';
+    for(let d=1;d<=days;d++){const k=`${m}-${pad(d)}`,s=sum[k];
+      cells+=`<button class="c ${v.day===k?'on':''}" data-day="${k}">${d}${s&&s.in?`<small class="blue">+${num(s.in)}</small>`:''}${s&&s.use?`<small>-${num(s.use)}</small>`:''}</button>`;}
+    const picked=v.day?r.filter(e=>e.date===v.day):[];
+    body=`<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 20px 6px"><button id="mp" class="sub" style="padding:6px 10px">‹</button><span class="b">${y}년 ${mm}월</span><button id="mn" class="sub" style="padding:6px 10px">›</button></div>
+      <div class="cal">${DOW.map(x=>`<div class="h">${x}</div>`).join('')}${cells}</div>
+      ${v.day?`<div class="dh">${dayLabel(v.day)}</div>${picked.length?picked.slice().reverse().map(itemRow).join(''):'<div class="it sub">이날 기록이 없어요</div>'}<div style="height:10px"></div>`:''}
+      <button class="link" id="cal" style="border-top:1px solid var(--line)">목록으로 보기</button>`;
+  }else{
+    const groups=[]; r.slice().reverse().forEach(e=>{const g=groups[groups.length-1];if(g&&g.date===e.date)g.list.push(e);else groups.push({date:e.date,list:[e]});});
+    body=groups.map(g=>`<div class="dh">${dayLabel(g.date)}</div>${g.list.map(itemRow).join('')}`).join('')||'<div class="pad sub" style="text-align:center">아직 기록이 없어요</div>';
+    body+=`<div style="height:10px"></div><button class="link" id="cal" style="border-top:1px solid var(--line)">달력으로 보기</button>`;
+  }
+  return `<div class="top"><button id="bk">‹ ${v.fromInput?'입력하던 화면으로':'처음으로'}</button></div>
+  <div class="card"><div class="pad" style="padding-bottom:16px">
+    <div class="sub" style="font-size:14px">${esc(c.name)}</div>
+    <div class="b" style="font-size:32px;margin:4px 0 16px">${won(bal)}</div>
+    ${v.fromInput?'':`<div class="g2"><button class="gb" id="dep">입금</button><button class="gb" id="use">사용</button></div>`}
+  </div><div class="sep"></div>${body}</div>`;
+}
+function itemRow(e){
+  return `<button class="it" data-e="${e.id}"><span>${esc(e.memo|| (e.type==='in'?'입금':'사용'))}${e.edits&&e.edits.length?' <span class="sub" style="font-size:12px">· 고침</span>':''}</span>
+    <span class="r"><span class="${e.type==='in'?'blue':''}">${sign(e.type,e.amount)}</span><div class="bal">${won(e.bal)}</div></span></button>`;
+}
+function bCompany(){
+  const d=$('dep'); if(d) d.onclick=()=>go({name:'dep',cid:v.cid,amount:0});
+  const u=$('use'); if(u) u.onclick=()=>go({name:'use1',cid:v.cid});
+  const cl=$('cal'); if(cl) cl.onclick=()=>{v.cal=!v.cal;v.day=null;render();};
+  const mv=n=>{const [y,m]=(v.month||today().slice(0,7)).split('-').map(Number);const dd=new Date(y,m-1+n,1);v.month=dd.getFullYear()+'-'+pad(dd.getMonth()+1);v.day=null;render();};
+  if($('mp')){$('mp').onclick=()=>mv(-1);$('mn').onclick=()=>mv(1);}
+  document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{v.day=v.day===b.dataset.day?null:b.dataset.day;render();});
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const e=S.entries.find(x=>x.id===b.dataset.e);go({name:'edit',eid:e.id,cid:e.cid,amount:e.amount,date:e.date,memo:e.memo||''});});
+}
+
+/* ===== 4. 사용 1단계: 영수증 ===== */
+function vUse1(){
+  const c=comp(v.cid);
+  return `<div class="top"><button id="bk">‹ 뒤로</button><span class="sub" style="font-size:14px">${esc(c?c.name:'')}</span></div>
+  <div class="card pad">
+    <div class="b" style="font-size:20px;margin-bottom:16px">영수증을 올려 주세요</div>
+    <label class="drop ${v.reading?'busy':''}" id="drop">
+      ${v.img?`<img src="${v.img}" alt="영수증">`:''}
+      <div style="margin-top:${v.img?'10':'0'}px">${v.reading?`영수증 읽는 중… ${v.prog||''}`:'사진을 끌어다 놓거나, 눌러서 찍기'}</div>
+      ${v.reading?'':'<input type="file" accept="image/*" id="file">'}
+    </label>
+    ${v.err?`<div class="warn stop" style="text-align:center;margin-top:10px">${esc(v.err)}</div>`:''}
+    <button class="link" id="manual">영수증 없이 금액만 넣기</button>
+  </div>`;
+}
+function bUse1(){
+  const f=$('file'), drop=$('drop');
+  if(f) f.onchange=()=>f.files[0]&&readReceipt(f.files[0]);
+  drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
+  drop.ondragleave=()=>drop.classList.remove('over');
+  drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');const x=e.dataTransfer.files[0];if(x&&x.type.startsWith('image/'))readReceipt(x);};
+  $('manual').onclick=()=>{v={name:'use2',cid:v.cid,amount:0,memo:'',date:today(),editing:true,manual:true};render();};
+}
+
+/* 무료 글자 인식 (Tesseract.js, 기기 안에서 읽음) */
+let tessLoad=null;
+function loadTess(){ if(window.Tesseract) return Promise.resolve();
+  return tessLoad||(tessLoad=new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{tessLoad=null;no(new Error('load'))};document.head.appendChild(s);})); }
+function shrink(file,max=1600){return new Promise((ok,no)=>{const r=new FileReader();r.onerror=no;r.onload=()=>{const im=new Image();im.onerror=no;im.onload=()=>{
+  const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);
+  const g=c.getContext('2d');g.filter='grayscale(1) contrast(1.3)';g.drawImage(im,0,0,c.width,c.height);ok(c.toDataURL('image/jpeg',.85));};im.src=r.result;};r.readAsDataURL(file);});}
+function parseReceipt(text){
+  const lines=String(text||'').split(/\n/).map(l=>l.trim()).filter(Boolean);
+  const nums=l=>(l.replace(/(\d)\s+(?=\d{3}\b)/g,'$1').match(/\d{1,3}(?:[,.]\d{3})+|\d{4,7}/g)||[]).map(toInt).filter(n=>n>=100&&n<10000000);
+  const KEY=/(합\s*계|총\s*액|총\s*금\s*액|결\s*제\s*금\s*액|받\s*을\s*금\s*액|청\s*구\s*금\s*액|판\s*매\s*금\s*액|승\s*인\s*금\s*액|결\s*제\s*액|TOTAL)/i;
+  let cand=[];
+  lines.forEach((l,i)=>{if(KEY.test(l)){cand.push(...nums(l)); if(!nums(l).length&&lines[i+1]) cand.push(...nums(lines[i+1]));}});
+  if(!cand.length) lines.forEach(l=>{ if(/\d{1,3}[,.]\d{3}/.test(l)) cand.push(...nums(l)); });
+  const amount=cand.length?Math.max(...cand):0;
+  const dm=String(text).match(/(20\d{2})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/);
+  let date=null; if(dm){const y=+dm[1],m=+dm[2],d=+dm[3]; if(m>=1&&m<=12&&d>=1&&d<=31) date=`${y}-${pad(m)}-${pad(d)}`;}
+  return {amount,date};
+}
+window.parseReceipt=parseReceipt;
+async function readReceipt(file){
+  const cid=v.cid;
+  try{
+    v.img=await shrink(file,900); v.reading=true; v.err=''; v.prog=''; render();
+    const img=await shrink(file);
+    await loadTess();
+    const {data}=await Tesseract.recognize(img,'kor+eng',{logger:m=>{if(m.status==='recognizing text'&&v.name==='use1'){v.prog=Math.round(m.progress*100)+'%';const d=$('drop');if(d)d.querySelector('div').textContent='영수증 읽는 중… '+v.prog;}}});
+    const r=parseReceipt(data.text);
+    if(v.name!=='use1'||v.cid!==cid) return;
+    v={name:'use2',cid,amount:r.amount,memo:'',date:today(),receiptDate:r.date,editing:!r.amount,readFail:!r.amount};
+    render();
+  }catch(e){ console.error(e); if(v.name==='use1'){ v.reading=false; v.err='영수증을 읽지 못했어요. 다시 찍거나, 금액만 넣어 주세요'; render(); } }
+}
+
+/* ===== 5. 사용 2단계: 세 줄 계산 ===== */
+function vUse2(){
+  const c=comp(v.cid), prev=balOf(v.cid), next=prev-v.amount;
+  return `<div class="top"><button id="bk">‹ 뒤로</button></div>
+  <div class="card pad">
+    <div class="sub" style="font-size:14px">${esc(c?c.name:'')}</div>
+    <div class="b" style="font-size:20px;margin:2px 0 14px" id="hl">${v.amount?`${won(v.amount)}을 사용할게요`:'사용한 금액을 넣어 주세요'}</div>
+    ${v.readFail?'<div class="warn" style="margin:-6px 0 10px">영수증에서 금액을 못 찾았어요. 직접 넣어 주세요</div>':''}
+    ${v.editing?`<input class="in right" id="amt" inputmode="numeric" placeholder="0원" value="${v.amount?num(v.amount):''}" style="margin-bottom:8px">`:''}
+    <div class="ln"><span class="sub">이전 남은 금액</span><span>${won(prev)}</span></div>
+    <div class="ln rule"><span class="sub">오늘 사용${v.manual?'':' (영수증)'}</span><span id="uv">-${won(v.amount)}</span></div>
+    <div class="ln big"><span>남은 금액</span><span id="nx">${won(next)}</span></div>
+    <input class="in small" id="memo" placeholder="메모 (예: 점심 4명)" value="${esc(v.memo)}" maxlength="30" style="margin-top:6px">
+    ${v.receiptDate&&v.receiptDate!==today()?`<div class="warn">영수증 날짜가 ${dayLabel(v.receiptDate)}이에요. <button class="b" id="usedate" style="color:var(--ink)">${v.date===v.receiptDate?'오늘 날짜로 넣기':'영수증 날짜로 넣기'}</button>${v.date!==today()?` · ${dayLabel(v.date)}로 들어가요`:''}</div>`:''}
+    <div class="g3" style="margin-top:18px"><button class="gb" id="detail">상세 보기</button><button class="gb" id="fix">${v.editing?'다 고쳤어요':'금액 고치기'}</button><button class="pb" id="ok">확인</button></div>
+  </div>`;
+}
+function bUse2(){
+  const a=$('amt');
+  if(a){ a.oninput=()=>{const n=toInt(a.value);v.amount=n;a.value=n?num(n):'';$('nx').textContent=won(balOf(v.cid)-n);$('uv').textContent='-'+won(n);$('hl').textContent=n?`${won(n)}을 사용할게요`:'사용한 금액을 넣어 주세요';}; if(!a.value)a.focus(); }
+  $('memo').oninput=e=>v.memo=e.target.value;
+  const ud=$('usedate'); if(ud) ud.onclick=()=>{v.date=v.date===v.receiptDate?today():v.receiptDate;render();};
+  $('detail').onclick=()=>go({name:'company',cid:v.cid,fromInput:true});
+  $('fix').onclick=()=>{v.editing=!v.editing;render();};
+  $('ok').onclick=()=>{
+    if(!v.amount){toast('금액을 넣어 주세요');v.editing=true;render();return;}
+    const next=balOf(v.cid)-v.amount;
+    const save=()=>saveEntry({cid:v.cid,type:'use',amount:v.amount,memo:v.memo.trim(),date:v.date});
+    next<0?minusWarn(v.cid,next,save):save();
+  };
+}
+
+/* ===== 6. 마이너스 경고창 ===== */
+function minusWarn(cid,next,fn){
+  modal(`<div class="b" style="font-size:19px;margin-bottom:8px">남은 금액이 모자라요</div>
+    <div class="sub" style="line-height:1.6">저장하면 ${esc(comp(cid).name)}의 남은 금액이<br><span class="b" style="color:var(--ink)">${won(next)}</span>이 돼요.</div>
+    <div class="g2" style="margin-top:20px"><button class="gb" id="mc">취소</button><button class="pb" id="my">그래도 저장</button></div>`);
+  $('mc').onclick=closeModal; $('my').onclick=()=>{closeModal();fn();};
+}
+async function saveEntry(e){
+  const cid=e.cid;
+  try{ await addDoc(collection(db,'ledgerEntries'),{...e,ts:Date.now(),edits:[],deleted:false});
+    stack=[{name:'home'}]; v={name:'company',cid}; render(); toast(e.type==='in'?'입금했어요':'사용 기록을 남겼어요');
+  }catch(err){ fail(err); }
+}
+
+/* ===== 7. 입금 ===== */
+const QUICK=[100000,200000,300000,500000];
+function amountPicker(){
+  return `<div class="g2">${QUICK.map(n=>`<button class="amt ${!v.custom&&v.amount===n?'on':''}" data-q="${n}">${n/10000}만</button>`).join('')}</div>
+    <button class="amt ${v.custom?'on':''}" id="custom" style="margin-top:8px">직접 입력</button>
+    ${v.custom?`<input class="in right" id="amt" inputmode="numeric" placeholder="0원" value="${v.amount?num(v.amount):''}" style="margin-top:8px">`:''}`;
+}
+function bindPicker(onChange){
+  document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{v.custom=false;v.amount=+b.dataset.q;render();});
+  $('custom').onclick=()=>{v.custom=true;v.amount=0;render();setTimeout(()=>$('amt')&&$('amt').focus(),0);};
+  const a=$('amt'); if(a) a.oninput=()=>{const n=toInt(a.value);v.amount=n;a.value=n?num(n):'';onChange();};
+}
+function vDep(){
+  const c=comp(v.cid), prev=balOf(v.cid);
+  return `<div class="top"><button id="bk">‹ 뒤로</button></div>
+  <div class="card pad">
+    <div class="sub" style="font-size:14px">${esc(c?c.name:'')}</div>
+    <div class="b blue" style="font-size:26px;margin:2px 0 16px" id="hd">+${won(v.amount)}</div>
+    ${amountPicker()}
+    <div class="ln" style="margin-top:10px"><span class="sub">이전 남은 금액</span><span>${won(prev)}</span></div>
+    <div class="ln rule"><span class="sub">오늘 입금</span><span class="blue" id="dv">+${won(v.amount)}</span></div>
+    <div class="ln big"><span>남은 금액</span><span id="nx">${won(prev+v.amount)}</span></div>
+    <div class="g3" style="margin-top:18px"><button class="gb" id="detail">상세 보기</button><button class="gb" id="cancel">취소</button><button class="pb" id="ok">확인</button></div>
+  </div>`;
+}
+function bDep(){
+  bindPicker(()=>{const p=balOf(v.cid);$('hd').textContent='+'+won(v.amount);$('dv').textContent='+'+won(v.amount);$('nx').textContent=won(p+v.amount);});
+  $('detail').onclick=()=>go({name:'company',cid:v.cid,fromInput:true});
+  $('cancel').onclick=back;
+  $('ok').onclick=()=>{ if(!v.amount){toast('금액을 골라 주세요');return;} saveEntry({cid:v.cid,type:'in',amount:v.amount,memo:'선결제',date:today()}); };
+}
+
+/* ===== 8. 내역 수정 (고치기 전·후 + 고친 기록) ===== */
+function vEdit(){
+  const e=S.entries.find(x=>x.id===v.eid); if(!e||e.deleted) return `<div class="top"><button id="bk">‹ 뒤로</button></div><div class="card pad sub">지워진 기록이에요</div>`;
+  const list=rows(e.cid), row=list.find(x=>x.id===e.id);
+  const delta=(e.type==='in'?1:-1)*(v.amount-e.amount), nowBal=list.length?list[list.length-1].bal:0;
+  return `<div class="top"><button id="bk">‹ 뒤로</button></div>
+  <div class="card pad">
+    <div class="sub" style="font-size:14px">${esc(comp(e.cid).name)} · ${dayLabel(e.date)} · ${e.type==='in'?'입금':'사용'}</div>
+    <div class="b" style="font-size:20px;margin:2px 0 14px">내역 고치기</div>
+    <div class="cmp sub" style="font-size:13px;padding-top:0"><span></span><span>고치기 전</span><span>고친 후</span></div>
+    <div class="cmp"><span class="sub">${e.type==='in'?'입금':'사용'} 금액</span><span>${num(e.amount)}</span><input class="in small" id="amt" inputmode="numeric" value="${num(v.amount)}" style="width:90%;font-weight:700"></div>
+    <div class="cmp b"><span>이 날 남은 금액</span><span>${num(row.bal)}</span><span id="nb">${num(row.bal+delta)}</span></div>
+    <div class="cmp b"><span>지금 남은 금액</span><span>${num(nowBal)}</span><span id="nn">${num(nowBal+delta)}</span></div>
+    <div class="lbl">날짜</div><input class="in small" type="date" id="date" value="${v.date}">
+    <div class="lbl">메모</div><input class="in small" id="memo" value="${esc(v.memo)}" maxlength="30" placeholder="메모">
+    ${e.edits&&e.edits.length?`<div class="hist" style="margin-top:14px">${e.edits.map(h=>`고친 기록 · ${stamp(h.at)} · ${esc(h.what)}`).join('<br>')}</div>`:''}
+    <div class="g3" style="margin-top:18px"><button class="gb red" id="del">삭제</button><button class="gb" id="cancel">취소</button><button class="pb" id="ok">저장</button></div>
+  </div>`;
+}
+function bEdit(){
+  const e=S.entries.find(x=>x.id===v.eid); if(!e||e.deleted) return;
+  const a=$('amt');
+  a.oninput=()=>{const n=toInt(a.value);v.amount=n;a.value=n?num(n):'';
+    const list=rows(e.cid),row=list.find(x=>x.id===e.id),d=(e.type==='in'?1:-1)*(n-e.amount),nb=list[list.length-1].bal;
+    $('nb').textContent=num(row.bal+d);$('nn').textContent=num(nb+d);};
+  $('date').onchange=x=>v.date=x.target.value||e.date;
+  $('memo').oninput=x=>v.memo=x.target.value;
+  $('cancel').onclick=back;
+  $('del').onclick=()=>{
+    modal(`<div class="b" style="font-size:19px;margin-bottom:8px">정말 지울까요?</div>
+      <div class="sub" style="line-height:1.6">${dayLabel(e.date)} ${e.type==='in'?'입금':'사용'} ${won(e.amount)}<br>지우면 뒤의 남은 금액이 모두 다시 계산돼요.</div>
+      <div class="g2" style="margin-top:20px"><button class="gb" id="mc">취소</button><button class="pb" id="my" style="background:var(--red)">지우기</button></div>`);
+    $('mc').onclick=closeModal;
+    $('my').onclick=async()=>{closeModal();try{await updateDoc(doc(db,'ledgerEntries',e.id),{deleted:true,deletedAt:new Date().toISOString()});back();toast('지웠어요');}catch(err){fail(err);}};
+  };
+  $('ok').onclick=()=>{
+    if(!v.amount){toast('금액을 넣어 주세요');return;}
+    const ch=[], memo=v.memo.trim();
+    if(v.amount!==e.amount) ch.push(`${num(e.amount)} → ${num(v.amount)}`);
+    if(v.date!==e.date) ch.push(`날짜 ${e.date.slice(5).replace('-','/')} → ${v.date.slice(5).replace('-','/')}`);
+    if(memo!==(e.memo||'')) ch.push(`메모 '${e.memo||''}' → '${memo}'`);
+    if(!ch.length){back();return;}
+    const delta=(e.type==='in'?1:-1)*(v.amount-e.amount), nowBal=balOf(e.cid)+delta;
+    const save=async()=>{try{await updateDoc(doc(db,'ledgerEntries',e.id),{amount:v.amount,date:v.date,memo,edits:arrayUnion({at:new Date().toISOString(),what:ch.join(', '),prev:{amount:e.amount,date:e.date,memo:e.memo||''}})});back();toast('고쳤어요');}catch(err){fail(err);}};
+    nowBal<0&&delta<0?minusWarn(e.cid,nowBal,save):save();
+  };
+}
+
+/* ===== 9. 새 회사 등록 ===== */
+function nameWarn(){
+  const n=norm(v.cname||''); if(!n) return '';
+  const same=S.companies.find(c=>norm(c.name)===n);
+  if(same) return `<div class="warn stop">'${esc(same.name)}'은(는) 이미 있어요</div>`;
+  const like=S.companies.filter(c=>{const m=norm(c.name);return n.length>=2&&(m.includes(n)||n.includes(m));});
+  return like.length?`<div class="warn">${like.map(c=>`'${esc(c.name)}'`).join(', ')}이(가) 이미 있어요. 같은 곳인지 확인해 주세요.</div>`:'';
+}
+function vNew(){
+  const name=v.cname||'';
+  return `<div class="top"><button id="bk">‹ 뒤로</button></div>
+  <div class="card pad">
+    <div class="b" style="font-size:20px;margin-bottom:6px">새 회사 등록</div>
+    <div class="lbl">회사 이름</div>
+    <input class="in" id="cname" value="${esc(name)}" maxlength="20" placeholder="회사 이름">
+    <div id="nw">${nameWarn()}</div>
+    <div class="lbl" style="margin-bottom:8px">첫 입금 (없으면 비워 두기)</div>
+    ${amountPicker()}
+    <div class="ln big" style="margin-top:10px"><span>남은 금액</span><span id="nx">${won(v.amount||0)}</span></div>
+    <div class="g2" style="margin-top:14px"><button class="gb" id="cancel">취소</button><button class="pb" id="ok">등록</button></div>
+  </div>`;
+}
+function bNew(){
+  const i=$('cname');
+  i.oninput=()=>{v.cname=i.value;$('nw').innerHTML=nameWarn();};
+  if(!v.cname) i.focus();
+  bindPicker(()=>{$('nx').textContent=won(v.amount);});
+  document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{v.custom=false;v.amount=v.amount===+b.dataset.q?0:+b.dataset.q;render();});
+  $('cancel').onclick=back;
+  $('ok').onclick=async()=>{
+    const name=(v.cname||'').trim(); if(!name){toast('회사 이름을 넣어 주세요');return;}
+    if(S.companies.some(c=>norm(c.name)===norm(name))){toast('같은 이름이 이미 있어요');return;}
+    $('ok').classList.add('busy');
+    try{
+      const ref=await addDoc(collection(db,'ledgerCompanies'),{name,ts:Date.now()});
+      if(v.amount) await addDoc(collection(db,'ledgerEntries'),{cid:ref.id,type:'in',amount:v.amount,memo:'선결제',date:today(),ts:Date.now(),edits:[],deleted:false});
+      stack=[{name:'home'}]; v={name:'company',cid:ref.id}; render(); toast('등록했어요');
+    }catch(err){ fail(err); }
+  };
+}
+
+/* ===== 그리기 ===== */
+const VIEWS={home:[vHome,bHome],all:[vAll,null],company:[vCompany,bCompany],use1:[vUse1,bUse1],use2:[vUse2,bUse2],dep:[vDep,bDep],edit:[vEdit,bEdit],new:[vNew,bNew]};
+function render(soft){
+  if(!unlocked) return;
+  const ae=document.activeElement;
+  if(soft&&ae&&ae.tagName==='INPUT'){ if(v.name==='home'){ const r=$('resbox'); if(r){r.innerHTML=resHtml();bindRes();} } return; } // 입력 중엔 화면 유지
+  const [vf,bf]=VIEWS[v.name]||VIEWS.home;
+  $('app').innerHTML=vf();
+  const bk=$('bk'); if(bk) bk.onclick=back;
+  document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>go({name:'company',cid:b.dataset.c}));
+  if(bf) bf();
+}
+$('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
+</script>
+</body>
+</html>

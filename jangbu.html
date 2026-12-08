@@ -214,8 +214,8 @@ function vHome(){
   return `<div class="card" style="padding:56px 20px 24px;text-align:center;margin-top:40px">
     <div class="b" style="font-size:30px;margin-bottom:22px">백채 장부</div>
     <input class="search" id="q" placeholder="검색어를 입력해 주세요" value="${esc(q)}" autocomplete="off">
-    <div class="sub" style="margin-top:18px;font-size:14px"><button id="newc">새 회사 등록</button> · <button id="all">전체 목록</button></div>
-    <div class="sub" style="margin-top:10px;font-size:14px"><button id="imp">옛날 장부 옮기기</button></div>
+    <button class="pb" id="all" style="margin-top:16px">장부 관리</button>
+    <div class="sub" style="margin-top:16px;font-size:14px"><button id="newc">새 회사 등록</button> · <button id="imp">옛날 장부 옮기기</button></div>
   </div>
   <div id="resbox">${resHtml()}</div>
   <button class="link" id="chpin" style="margin-top:30px;font-size:13px">비밀번호 바꾸기</button>
@@ -236,7 +236,7 @@ function bHome(){
 function vAll(){
   const list=[...S.companies].sort((a,b)=>a.name.localeCompare(b.name,'ko'));
   return `<div class="top"><button id="bk">‹ 처음으로</button><span class="sub" style="font-size:14px">${list.length}곳</span></div>
-  <div class="card">${list.map(c=>`<button class="res" data-c="${c.id}"><span>${esc(c.name)} ${yel(needCount(c.id))}</span><span class="b">${won(balOf(c.id))}</span></button>`).join('')||'<div class="pad sub" style="text-align:center">아직 등록한 회사가 없어요</div>'}</div>`;
+  <div class="card"><div class="pad b" style="padding-bottom:4px">장부 관리</div>${list.map(c=>`<button class="res" data-c="${c.id}"><span>${esc(c.name)} ${yel(needCount(c.id))}</span><span class="b">${won(balOf(c.id))}</span></button>`).join('')||'<div class="pad sub" style="text-align:center">아직 등록한 회사가 없어요</div>'}</div>`;
 }
 
 /* ===== 3. 회사 장부 (+ 달력) ===== */
@@ -270,12 +270,12 @@ function vCompany(){
 }
 function itemRow(e){
   const nd=needOf(e), right=nd?`<span class="yel" data-cf="${e.id}">확인 필요</span>`:(e.type==='use'&&e.confirmedAt?'<span class="sub" style="font-size:12px">✓ 확인</span>':'');
-  return `<button class="it ${nd?'need':''}" data-e="${e.id}" style="align-items:center"><span>${esc(e.memo|| (e.type==='in'?'입금':'사용'))}${e.edits&&e.edits.length?' <span class="sub" style="font-size:12px">· 고침</span>':''}</span>
+  return `<button class="it ${nd?'need':''}" data-e="${e.id}" style="align-items:center"><span>${esc(e.memo|| (e.type==='in'?'입금':'사용'))}${e.receipt?' <span class="sub" style="font-size:12px">· 영수증</span>':''}${e.edits&&e.edits.length?' <span class="sub" style="font-size:12px">· 고침</span>':''}</span>
     <span style="display:flex;gap:10px;align-items:center"><span class="r"><span class="${e.type==='in'?'blue':''}">${sign(e.type,e.amount)}</span><div class="bal">${won(e.bal)}</div></span><span style="width:70px;text-align:right">${right}</span></span></button>`;
 }
 function bCompany(){
   const d=$('dep'); if(d) d.onclick=()=>go({name:'dep',cid:v.cid,amount:0});
-  const u=$('use'); if(u) u.onclick=()=>go({name:'use1',cid:v.cid});
+  const u=$('use'); if(u) u.onclick=()=>go({name:'use2',cid:v.cid,amount:0,memo:'',date:today()});
   const cl=$('cal'); if(cl) cl.onclick=()=>{v.cal=!v.cal;v.day=null;render();};
   const mv=n=>{const [y,m]=(v.month||today().slice(0,7)).split('-').map(Number);const dd=new Date(y,m-1+n,1);v.month=dd.getFullYear()+'-'+pad(dd.getMonth()+1);v.day=null;render();};
   if($('mp')){$('mp').onclick=()=>mv(-1);$('mn').onclick=()=>mv(1);}
@@ -286,16 +286,17 @@ function bCompany(){
 /* ===== 4. 사용 1단계: 영수증 ===== */
 function vUse1(){
   const c=comp(v.cid);
-  return `<div class="top"><button id="bk">‹ 뒤로</button><span class="sub" style="font-size:14px">${esc(c?c.name:'')}</span></div>
+  return `<div class="top"><button id="bk">‹ 결제 금액으로</button><span class="sub" style="font-size:14px">${esc(c?c.name:'')}</span></div>
   <div class="card pad">
-    <div class="b" style="font-size:20px;margin-bottom:16px">영수증을 올려 주세요</div>
+    <div class="b" style="font-size:20px;margin-bottom:16px">영수증 첨부하기</div>
     <label class="drop ${v.reading?'busy':''}" id="drop">
       ${v.img?`<img src="${v.img}" alt="영수증">`:''}
       <div style="margin-top:${v.img?'10':'0'}px">${v.reading?`영수증 읽는 중… ${v.prog||''}`:'사진을 끌어다 놓거나, 눌러서 찍기'}</div>
       ${v.reading?'':'<input type="file" accept="image/*" id="file">'}
     </label>
     ${v.err?`<div class="warn stop" style="text-align:center;margin-top:10px">${esc(v.err)}</div>`:''}
-    <button class="link" id="manual">영수증 없이 금액만 넣기</button>
+    <div class="warn" style="margin-top:10px">첨부하면 영수증 금액을 읽어서 결제 금액에 넣어 줘요. 사진은 이 기록에 같이 남아요.</div>
+    <button class="link" id="manual">첨부 안 하고 돌아가기</button>
   </div>`;
 }
 function bUse1(){
@@ -304,7 +305,7 @@ function bUse1(){
   drop.ondragover=e=>{e.preventDefault();drop.classList.add('over')};
   drop.ondragleave=()=>drop.classList.remove('over');
   drop.ondrop=e=>{e.preventDefault();drop.classList.remove('over');const x=e.dataTransfer.files[0];if(x&&x.type.startsWith('image/'))readReceipt(x);};
-  $('manual').onclick=()=>{v={name:'use2',cid:v.cid,amount:0,memo:'',date:today(),editing:true,manual:true};render();};
+  $('manual').onclick=back;
 }
 
 /* 무료 글자 인식 (Tesseract.js, 기기 안에서 읽음) */
@@ -330,14 +331,15 @@ window.parseReceipt=parseReceipt;
 async function readReceipt(file){
   const cid=v.cid;
   try{
-    v.img=await shrink(file,900); v.reading=true; v.err=''; v.prog=''; render();
+    v.img=await shrink(file,800); v.reading=true; v.err=''; v.prog=''; render();
     const img=await shrink(file);
     await loadTess();
     const {data}=await Tesseract.recognize(img,'kor+eng',{logger:m=>{if(m.status==='recognizing text'&&v.name==='use1'){v.prog=Math.round(m.progress*100)+'%';const d=$('drop');if(d)d.querySelector('div').textContent='영수증 읽는 중… '+v.prog;}}});
     const r=parseReceipt(data.text);
     if(v.name!=='use1'||v.cid!==cid) return;
-    v={name:'use2',cid,amount:r.amount,memo:'',date:today(),receiptDate:r.date,editing:!r.amount,readFail:!r.amount};
-    render();
+    const img2=v.img, prev=stack.pop()||{name:'use2',cid,amount:0,memo:'',date:today()};
+    v={...prev,img:img2,receiptDate:r.date,readFail:!r.amount,amount:r.amount||prev.amount};
+    render(); toast(r.amount?'영수증을 첨부했어요':'영수증을 첨부했어요. 금액은 직접 넣어 주세요');
   }catch(e){ console.error(e); if(v.name==='use1'){ v.reading=false; v.err='영수증을 읽지 못했어요. 다시 찍거나, 금액만 넣어 주세요'; render(); } }
 }
 
@@ -347,26 +349,27 @@ function vUse2(){
   return `<div class="top"><button id="bk">‹ 뒤로</button></div>
   <div class="card pad">
     <div class="sub" style="font-size:14px">${esc(c?c.name:'')}</div>
-    <div class="b" style="font-size:20px;margin:2px 0 14px" id="hl">${v.amount?`${won(v.amount)}을 사용할게요`:'사용한 금액을 넣어 주세요'}</div>
+    <div class="b" style="font-size:20px;margin:2px 0 14px">결제 금액</div>
     ${v.readFail?'<div class="warn" style="margin:-6px 0 10px">영수증에서 금액을 못 찾았어요. 직접 넣어 주세요</div>':''}
-    ${v.editing?`<input class="in right" id="amt" inputmode="numeric" placeholder="0원" value="${v.amount?num(v.amount):''}" style="margin-bottom:8px">`:''}
+    <input class="in right" id="amt" inputmode="numeric" placeholder="0원" value="${v.amount?num(v.amount):''}" style="margin-bottom:8px">
     <div class="ln"><span class="sub">이전 남은 금액</span><span>${won(prev)}</span></div>
-    <div class="ln rule"><span class="sub">오늘 사용${v.manual?'':' (영수증)'}</span><span id="uv">-${won(v.amount)}</span></div>
+    <div class="ln rule"><span class="sub">오늘 결제</span><span id="uv">-${won(v.amount)}</span></div>
     <div class="ln big"><span>남은 금액</span><span id="nx">${won(next)}</span></div>
     ${v.receiptDate&&v.receiptDate!==today()?`<div class="warn">영수증 날짜가 ${dayLabel(v.receiptDate)}이에요. <button class="b" id="usedate" style="color:var(--ink)">${v.date===v.receiptDate?'오늘 날짜로 넣기':'영수증 날짜로 넣기'}</button>${v.date!==today()?` · ${dayLabel(v.date)}로 들어가요`:''}</div>`:''}
-    <div class="g3" style="margin-top:18px"><button class="gb" id="detail">상세 보기</button><button class="gb" id="fix">${v.editing?'다 고쳤어요':'금액 고치기'}</button><button class="pb" id="ok">확인</button></div>
-  </div>`;
+    <div class="g2" style="margin-top:18px"><button class="gb" id="detail">상세 보기</button><button class="pb" id="ok">확인</button></div>
+  </div>
+  <div class="card"><button class="res" id="rcpt" style="align-items:center"><span>${v.img?'영수증 첨부됨 ✓ <span class="sub" style="font-size:13px">(다시 찍기)</span>':'영수증 첨부하기 <span class="sub" style="font-size:13px">(선택)</span>'}</span><span style="display:flex;align-items:center;gap:10px">${v.img?`<img src="${v.img}" style="height:40px;border-radius:6px">`:''}<span class="sub">›</span></span></button></div>`;
 }
 function bUse2(){
   const a=$('amt');
-  if(a){ a.oninput=()=>{const n=toInt(a.value);v.amount=n;a.value=n?num(n):'';$('nx').textContent=won(balOf(v.cid)-n);$('uv').textContent='-'+won(n);$('hl').textContent=n?`${won(n)}을 사용할게요`:'사용한 금액을 넣어 주세요';}; if(!a.value)a.focus(); }
+  if(a){ a.oninput=()=>{const n=toInt(a.value);v.amount=n;a.value=n?num(n):'';$('nx').textContent=won(balOf(v.cid)-n);$('uv').textContent='-'+won(n);}; if(!a.value&&!('ontouchstart' in window))a.focus(); }
+  $('rcpt').onclick=()=>go({name:'use1',cid:v.cid});
   const ud=$('usedate'); if(ud) ud.onclick=()=>{v.date=v.date===v.receiptDate?today():v.receiptDate;render();};
   $('detail').onclick=()=>go({name:'company',cid:v.cid,fromInput:true});
-  $('fix').onclick=()=>{v.editing=!v.editing;render();};
   $('ok').onclick=()=>{
-    if(!v.amount){toast('금액을 넣어 주세요');v.editing=true;render();return;}
+    if(!v.amount){toast('결제 금액을 넣어 주세요');return;}
     const next=balOf(v.cid)-v.amount;
-    const save=()=>saveEntry({cid:v.cid,type:'use',amount:v.amount,memo:'',date:v.date,needConfirm:true});
+    const save=()=>saveEntry({cid:v.cid,type:'use',amount:v.amount,memo:'',date:v.date,needConfirm:true,...(v.img?{receipt:v.img}:{})});
     next<0?minusWarn(v.cid,next,save):save();
   };
 }
@@ -432,6 +435,7 @@ function vEdit(){
     <div class="cmp b"><span>이 날 남은 금액</span><span>${num(row.bal)}</span><span id="nb">${num(row.bal+delta)}</span></div>
     <div class="cmp b"><span>지금 남은 금액</span><span>${num(nowBal)}</span><span id="nn">${num(nowBal+delta)}</span></div>
     <div class="lbl">날짜</div><input class="in small" type="date" id="date" value="${v.date}">
+    ${e.receipt?`<div class="lbl">영수증</div><img src="${e.receipt}" alt="영수증" style="width:100%;border-radius:10px;margin-top:6px">`:''}
     ${e.edits&&e.edits.length?`<div class="hist" style="margin-top:14px">${e.edits.map(h=>`고친 기록 · ${stamp(h.at)} · ${esc(h.what)}`).join('<br>')}</div>`:''}
     <div class="g3" style="margin-top:18px"><button class="gb red" id="del">삭제</button><button class="gb" id="cancel">취소</button><button class="pb" id="ok">저장</button></div>
   </div>`;
@@ -585,7 +589,7 @@ function confirmSheet(eid,fresh){
         try{await updateDoc(doc(db,'ledgerCompanies',c.id),{pin:code});await done();}catch(err){closeSheet();fail(err);}},closeSheet);};
     return step();
   }
-  sheet(`<div class="b" style="font-size:19px">남은 금액 ${won(bal)} 맞나요?</div><div class="sub" style="margin-top:6px">${fresh?`오늘 사용 ${won(e.amount)} · `:''}손님이 ${esc(c.name)} 비밀번호를 눌러 주세요</div>${keypad('cf')}`);
+  sheet(`<div class="b" style="font-size:19px">남은 금액 ${won(bal)} 맞나요?</div><div class="sub" style="margin-top:6px">${fresh?`오늘 결제 ${won(e.amount)} · `:''}손님이 ${esc(c.name)} 비밀번호를 눌러 주세요</div>${keypad('cf')}`);
   bindKeypad('cf',(code,msg)=>{if(code===c.pin)done();else msg('비밀번호가 달라요');},closeSheet);
 }
 

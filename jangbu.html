@@ -66,6 +66,11 @@ input{font-family:inherit;font-size:17px;color:var(--ink)}
 .warn{font-size:13px;color:var(--sub);margin-top:6px}
 .warn.stop{color:var(--red)}
 .busy{opacity:.5;pointer-events:none}
+.yel{background:#ffe58a;color:#5c4400;border-radius:8px;padding:5px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+.it.need{background:#fff8d6}
+.modal.bottom{align-items:flex-end;padding:0}.modal.bottom .sheet{max-width:520px;border-radius:20px 20px 0 0;padding:22px 20px 26px;text-align:center}
+.modal.bottom .keys button{background:var(--gray)}
+.modal.bottom.show ~ .toast{bottom:auto;top:30px}
 </style>
 </head>
 <body>
@@ -120,6 +125,9 @@ function rows(cid){
 }
 const balOf = cid => rows(cid).reduce((a,e)=>e.bal,0);
 const comp = cid => S.companies.find(c=>c.id===cid);
+const needOf = e => e.type==='use'&&e.needConfirm&&!e.confirmedAt&&!e.deleted;
+const needCount = cid => S.entries.filter(e=>e.cid===cid&&needOf(e)).length;
+const yel = n => n?`<span class="yel">확인 필요${n>1?' '+n+'건':''}</span>`:'';
 
 /* ===== 화면 이동 (상세 보기 → 돌아오면 입력하던 내용 그대로) ===== */
 function go(next){ stack.push(v); v=next; window.scrollTo(0,0); render(); }
@@ -142,7 +150,7 @@ function start(){
   unlocked=true;
   unsubs.forEach(f=>f());
   unsubs=[
-    onSnapshot(collection(db,'ledgerCompanies'),s=>{S.companies=s.docs.map(d=>({id:d.id,...d.data()}));render(true);},e=>{if(e.code==='permission-denied')lock();}),
+    onSnapshot(collection(db,'ledgerCompanies'),s=>{const all=s.docs.map(d=>({id:d.id,...d.data()}));S.admin=all.find(c=>c.id==='_admin')||null;S.companies=all.filter(c=>c.id!=='_admin');render(true);},e=>{if(e.code==='permission-denied')lock();}),
     onSnapshot(collection(db,'ledgerEntries'),s=>{S.entries=s.docs.map(d=>({id:d.id,...d.data()}));render(true);},e=>{if(e.code==='permission-denied')lock();})
   ];
   render();
@@ -195,7 +203,7 @@ function renderLock(mode, step=1, first=''){
 function resHtml(){
   const q=v.q||''; if(!q.trim()) return '';
   const list=S.companies.filter(c=>norm(c.name).includes(norm(q))).sort((a,b)=>a.name.localeCompare(b.name,'ko'));
-  return `<div class="card">${list.length?list.map(c=>`<button class="res" data-c="${c.id}"><span>${esc(c.name)}</span><span class="b">${won(balOf(c.id))}</span></button>`).join(''):`<div class="pad sub" style="text-align:center">'${esc(q)}'(이)가 들어간 회사가 없어요<br><button class="b" style="color:var(--ink);margin-top:10px" id="newq">'${esc(q.trim())}' 새로 등록하기</button></div>`}</div>`;
+  return `<div class="card">${list.length?list.map(c=>`<button class="res" data-c="${c.id}"><span>${esc(c.name)} ${yel(needCount(c.id))}</span><span class="b">${won(balOf(c.id))}</span></button>`).join(''):`<div class="pad sub" style="text-align:center">'${esc(q)}'(이)가 들어간 회사가 없어요<br><button class="b" style="color:var(--ink);margin-top:10px" id="newq">'${esc(q.trim())}' 새로 등록하기</button></div>`}</div>`;
 }
 function bindRes(){
   document.querySelectorAll('#resbox [data-c]').forEach(b=>b.onclick=()=>go({name:'company',cid:b.dataset.c}));
@@ -207,9 +215,11 @@ function vHome(){
     <div class="b" style="font-size:30px;margin-bottom:22px">백채 장부</div>
     <input class="search" id="q" placeholder="검색어를 입력해 주세요" value="${esc(q)}" autocomplete="off">
     <div class="sub" style="margin-top:18px;font-size:14px"><button id="newc">새 회사 등록</button> · <button id="all">전체 목록</button></div>
+    <div class="sub" style="margin-top:10px;font-size:14px"><button id="imp">옛날 장부 옮기기</button></div>
   </div>
   <div id="resbox">${resHtml()}</div>
-  <button class="link" id="chpin" style="margin-top:30px;font-size:13px">비밀번호 바꾸기</button>`;
+  <button class="link" id="chpin" style="margin-top:30px;font-size:13px">비밀번호 바꾸기</button>
+  <button class="link" id="adm" style="font-size:13px;padding-top:0">사장님 관리</button>`;
 }
 function bHome(){
   const q=$('q');
@@ -218,13 +228,15 @@ function bHome(){
   if(!('ontouchstart' in window)&&!v.q) q.focus();
   $('newc').onclick=()=>go({name:'new',cname:''});
   $('all').onclick=()=>go({name:'all'});
+  $('imp').onclick=()=>go({name:'imp',text:''});
   bindRes();
   $('chpin').onclick=()=>renderLock('change');
+  $('adm').onclick=openAdmin;
 }
 function vAll(){
   const list=[...S.companies].sort((a,b)=>a.name.localeCompare(b.name,'ko'));
   return `<div class="top"><button id="bk">‹ 처음으로</button><span class="sub" style="font-size:14px">${list.length}곳</span></div>
-  <div class="card">${list.map(c=>`<button class="res" data-c="${c.id}"><span>${esc(c.name)}</span><span class="b">${won(balOf(c.id))}</span></button>`).join('')||'<div class="pad sub" style="text-align:center">아직 등록한 회사가 없어요</div>'}</div>`;
+  <div class="card">${list.map(c=>`<button class="res" data-c="${c.id}"><span>${esc(c.name)} ${yel(needCount(c.id))}</span><span class="b">${won(balOf(c.id))}</span></button>`).join('')||'<div class="pad sub" style="text-align:center">아직 등록한 회사가 없어요</div>'}</div>`;
 }
 
 /* ===== 3. 회사 장부 (+ 달력) ===== */
@@ -252,13 +264,14 @@ function vCompany(){
   return `<div class="top"><button id="bk">‹ ${v.fromInput?'입력하던 화면으로':'처음으로'}</button></div>
   <div class="card"><div class="pad" style="padding-bottom:16px">
     <div class="sub" style="font-size:14px">${esc(c.name)}</div>
-    <div class="b" style="font-size:32px;margin:4px 0 16px">${won(bal)}</div>
+    <div style="display:flex;align-items:center;gap:10px;margin:4px 0 16px"><span class="b" style="font-size:32px">${won(bal)}</span>${needCount(c.id)?`<span class="yel">확인 필요 ${needCount(c.id)}건</span>`:''}</div>
     ${v.fromInput?'':`<div class="g2"><button class="gb" id="dep">입금</button><button class="gb" id="use">사용</button></div>`}
   </div><div class="sep"></div>${body}</div>`;
 }
 function itemRow(e){
-  return `<button class="it" data-e="${e.id}"><span>${esc(e.memo|| (e.type==='in'?'입금':'사용'))}${e.edits&&e.edits.length?' <span class="sub" style="font-size:12px">· 고침</span>':''}</span>
-    <span class="r"><span class="${e.type==='in'?'blue':''}">${sign(e.type,e.amount)}</span><div class="bal">${won(e.bal)}</div></span></button>`;
+  const nd=needOf(e), right=nd?`<span class="yel" data-cf="${e.id}">확인 필요</span>`:(e.type==='use'&&e.confirmedAt?'<span class="sub" style="font-size:12px">✓ 확인</span>':'');
+  return `<button class="it ${nd?'need':''}" data-e="${e.id}" style="align-items:center"><span>${esc(e.memo|| (e.type==='in'?'입금':'사용'))}${e.edits&&e.edits.length?' <span class="sub" style="font-size:12px">· 고침</span>':''}</span>
+    <span style="display:flex;gap:10px;align-items:center"><span class="r"><span class="${e.type==='in'?'blue':''}">${sign(e.type,e.amount)}</span><div class="bal">${won(e.bal)}</div></span><span style="width:70px;text-align:right">${right}</span></span></button>`;
 }
 function bCompany(){
   const d=$('dep'); if(d) d.onclick=()=>go({name:'dep',cid:v.cid,amount:0});
@@ -267,7 +280,7 @@ function bCompany(){
   const mv=n=>{const [y,m]=(v.month||today().slice(0,7)).split('-').map(Number);const dd=new Date(y,m-1+n,1);v.month=dd.getFullYear()+'-'+pad(dd.getMonth()+1);v.day=null;render();};
   if($('mp')){$('mp').onclick=()=>mv(-1);$('mn').onclick=()=>mv(1);}
   document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{v.day=v.day===b.dataset.day?null:b.dataset.day;render();});
-  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{const e=S.entries.find(x=>x.id===b.dataset.e);go({name:'edit',eid:e.id,cid:e.cid,amount:e.amount,date:e.date,memo:e.memo||''});});
+  document.querySelectorAll('[data-e]').forEach(b=>b.onclick=ev=>{const e=S.entries.find(x=>x.id===b.dataset.e);if(ev.target.closest('[data-cf]')){confirmSheet(e.id);return;}go({name:'edit',eid:e.id,cid:e.cid,amount:e.amount,date:e.date,memo:e.memo||''});});
 }
 
 /* ===== 4. 사용 1단계: 영수증 ===== */
@@ -340,7 +353,6 @@ function vUse2(){
     <div class="ln"><span class="sub">이전 남은 금액</span><span>${won(prev)}</span></div>
     <div class="ln rule"><span class="sub">오늘 사용${v.manual?'':' (영수증)'}</span><span id="uv">-${won(v.amount)}</span></div>
     <div class="ln big"><span>남은 금액</span><span id="nx">${won(next)}</span></div>
-    <input class="in small" id="memo" placeholder="메모 (예: 점심 4명)" value="${esc(v.memo)}" maxlength="30" style="margin-top:6px">
     ${v.receiptDate&&v.receiptDate!==today()?`<div class="warn">영수증 날짜가 ${dayLabel(v.receiptDate)}이에요. <button class="b" id="usedate" style="color:var(--ink)">${v.date===v.receiptDate?'오늘 날짜로 넣기':'영수증 날짜로 넣기'}</button>${v.date!==today()?` · ${dayLabel(v.date)}로 들어가요`:''}</div>`:''}
     <div class="g3" style="margin-top:18px"><button class="gb" id="detail">상세 보기</button><button class="gb" id="fix">${v.editing?'다 고쳤어요':'금액 고치기'}</button><button class="pb" id="ok">확인</button></div>
   </div>`;
@@ -348,14 +360,13 @@ function vUse2(){
 function bUse2(){
   const a=$('amt');
   if(a){ a.oninput=()=>{const n=toInt(a.value);v.amount=n;a.value=n?num(n):'';$('nx').textContent=won(balOf(v.cid)-n);$('uv').textContent='-'+won(n);$('hl').textContent=n?`${won(n)}을 사용할게요`:'사용한 금액을 넣어 주세요';}; if(!a.value)a.focus(); }
-  $('memo').oninput=e=>v.memo=e.target.value;
   const ud=$('usedate'); if(ud) ud.onclick=()=>{v.date=v.date===v.receiptDate?today():v.receiptDate;render();};
   $('detail').onclick=()=>go({name:'company',cid:v.cid,fromInput:true});
   $('fix').onclick=()=>{v.editing=!v.editing;render();};
   $('ok').onclick=()=>{
     if(!v.amount){toast('금액을 넣어 주세요');v.editing=true;render();return;}
     const next=balOf(v.cid)-v.amount;
-    const save=()=>saveEntry({cid:v.cid,type:'use',amount:v.amount,memo:v.memo.trim(),date:v.date});
+    const save=()=>saveEntry({cid:v.cid,type:'use',amount:v.amount,memo:'',date:v.date,needConfirm:true});
     next<0?minusWarn(v.cid,next,save):save();
   };
 }
@@ -369,8 +380,9 @@ function minusWarn(cid,next,fn){
 }
 async function saveEntry(e){
   const cid=e.cid;
-  try{ await addDoc(collection(db,'ledgerEntries'),{...e,ts:Date.now(),edits:[],deleted:false});
+  try{ const ref=await addDoc(collection(db,'ledgerEntries'),{...e,ts:Date.now(),edits:[],deleted:false});
     stack=[{name:'home'}]; v={name:'company',cid}; render(); toast(e.type==='in'?'입금했어요':'사용 기록을 남겼어요');
+    if(e.needConfirm) setTimeout(()=>confirmSheet(ref.id,true),250);
   }catch(err){ fail(err); }
 }
 
@@ -420,7 +432,6 @@ function vEdit(){
     <div class="cmp b"><span>이 날 남은 금액</span><span>${num(row.bal)}</span><span id="nb">${num(row.bal+delta)}</span></div>
     <div class="cmp b"><span>지금 남은 금액</span><span>${num(nowBal)}</span><span id="nn">${num(nowBal+delta)}</span></div>
     <div class="lbl">날짜</div><input class="in small" type="date" id="date" value="${v.date}">
-    <div class="lbl">메모</div><input class="in small" id="memo" value="${esc(v.memo)}" maxlength="30" placeholder="메모">
     ${e.edits&&e.edits.length?`<div class="hist" style="margin-top:14px">${e.edits.map(h=>`고친 기록 · ${stamp(h.at)} · ${esc(h.what)}`).join('<br>')}</div>`:''}
     <div class="g3" style="margin-top:18px"><button class="gb red" id="del">삭제</button><button class="gb" id="cancel">취소</button><button class="pb" id="ok">저장</button></div>
   </div>`;
@@ -432,7 +443,6 @@ function bEdit(){
     const list=rows(e.cid),row=list.find(x=>x.id===e.id),d=(e.type==='in'?1:-1)*(n-e.amount),nb=list[list.length-1].bal;
     $('nb').textContent=num(row.bal+d);$('nn').textContent=num(nb+d);};
   $('date').onchange=x=>v.date=x.target.value||e.date;
-  $('memo').oninput=x=>v.memo=x.target.value;
   $('cancel').onclick=back;
   $('del').onclick=()=>{
     modal(`<div class="b" style="font-size:19px;margin-bottom:8px">정말 지울까요?</div>
@@ -449,7 +459,7 @@ function bEdit(){
     if(memo!==(e.memo||'')) ch.push(`메모 '${e.memo||''}' → '${memo}'`);
     if(!ch.length){back();return;}
     const delta=(e.type==='in'?1:-1)*(v.amount-e.amount), nowBal=balOf(e.cid)+delta;
-    const save=async()=>{try{await updateDoc(doc(db,'ledgerEntries',e.id),{amount:v.amount,date:v.date,memo,edits:arrayUnion({at:new Date().toISOString(),what:ch.join(', '),prev:{amount:e.amount,date:e.date,memo:e.memo||''}})});back();toast('고쳤어요');}catch(err){fail(err);}};
+    const save=async()=>{try{await updateDoc(doc(db,'ledgerEntries',e.id),{amount:v.amount,date:v.date,memo,...(e.type==='use'&&v.amount!==e.amount?{needConfirm:true,confirmedAt:null}:{}),edits:arrayUnion({at:new Date().toISOString(),what:ch.join(', '),prev:{amount:e.amount,date:e.date,memo:e.memo||''}})});back();toast('고쳤어요');}catch(err){fail(err);}};
     nowBal<0&&delta<0?minusWarn(e.cid,nowBal,save):save();
   };
 }
@@ -470,6 +480,8 @@ function vNew(){
     <div class="lbl">회사 이름</div>
     <input class="in" id="cname" value="${esc(name)}" maxlength="20" placeholder="회사 이름">
     <div id="nw">${nameWarn()}</div>
+    <div class="lbl">회사 비밀번호 4자리 (손님이 정해요 · 나중에 정해도 돼요)</div>
+    <input class="in small" id="cpin" inputmode="numeric" maxlength="4" value="${esc(v.cpin||'')}" placeholder="예: 1234" style="letter-spacing:4px">
     <div class="lbl" style="margin-bottom:8px">첫 입금 (없으면 비워 두기)</div>
     ${amountPicker()}
     <div class="ln big" style="margin-top:10px"><span>남은 금액</span><span id="nx">${won(v.amount||0)}</span></div>
@@ -479,6 +491,7 @@ function vNew(){
 function bNew(){
   const i=$('cname');
   i.oninput=()=>{v.cname=i.value;$('nw').innerHTML=nameWarn();};
+  const cp=$('cpin'); cp.oninput=()=>{cp.value=cp.value.replace(/\D/g,'').slice(0,4);v.cpin=cp.value;};
   if(!v.cname) i.focus();
   bindPicker(()=>{$('nx').textContent=won(v.amount);});
   document.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{v.custom=false;v.amount=v.amount===+b.dataset.q?0:+b.dataset.q;render();});
@@ -486,28 +499,140 @@ function bNew(){
   $('ok').onclick=async()=>{
     const name=(v.cname||'').trim(); if(!name){toast('회사 이름을 넣어 주세요');return;}
     if(S.companies.some(c=>norm(c.name)===norm(name))){toast('같은 이름이 이미 있어요');return;}
+    if(v.cpin&&v.cpin.length!==4){toast('회사 비밀번호는 숫자 4자리예요');return;}
     $('ok').classList.add('busy');
     try{
-      const ref=await addDoc(collection(db,'ledgerCompanies'),{name,ts:Date.now()});
+      const ref=await addDoc(collection(db,'ledgerCompanies'),{name,ts:Date.now(),...(v.cpin?{pin:v.cpin}:{})});
       if(v.amount) await addDoc(collection(db,'ledgerEntries'),{cid:ref.id,type:'in',amount:v.amount,memo:'선결제',date:today(),ts:Date.now(),edits:[],deleted:false});
       stack=[{name:'home'}]; v={name:'company',cid:ref.id}; render(); toast('등록했어요');
     }catch(err){ fail(err); }
   };
 }
 
+/* ===== 10. 옛날 장부 옮기기 (붙여넣기 → 미리 보기 → 한 번에 넣기) ===== */
+function parseImport(text){
+  const lines=String(text||'').split(/\n/).map(l=>l.trim()).filter(Boolean);
+  const now=new Date(), Y=now.getFullYear(), M=now.getMonth()+1;
+  let name='', items=[], bad=[];
+  lines.forEach(l=>{
+    const m=l.match(/^(\d{1,2})\s*[\/.]\s*(\d{1,2})\s+(.*)$/);
+    if(!m){ if(!name&&!items.length) name=l.replace(/\s+/g,' '); else bad.push(l); return; }
+    const mo=+m[1], d=+m[2]; if(mo<1||mo>12||d<1||d>31){bad.push(l);return;}
+    const y=mo>M?Y-1:Y, toks=m[3].split(/\s+/), memo=[], amts=[];
+    toks.forEach(t=>{const c=t.replace(/원$/,''); if(/^[+-]?[\d,]+$/.test(c)&&/\d/.test(c)) amts.push(c); else memo.push(t);});
+    if(!amts.length||!/^[+-]/.test(amts[0])){bad.push(l);return;}
+    const amount=toInt(amts[0]); if(!amount){bad.push(l);return;}
+    items.push({date:`${y}-${pad(mo)}-${pad(d)}`,type:amts[0][0]==='+'?'in':'use',amount,memo:memo.join(' '),written:amts[1]!==undefined?(amts[1][0]==='-'?-1:1)*toInt(amts[1]):null});
+  });
+  const ex=S.companies.find(c=>norm(c.name)===norm(name));
+  let bal=ex?balOf(ex.id):0; items.forEach(it=>{bal+=it.type==='in'?it.amount:-it.amount;it.bal=bal;it.ok=it.written===null||it.written===bal;});
+  return {name,items,bad,ex,bal};
+}
+function impPreview(){
+  const r=parseImport(v.text);
+  if(!r.name&&!r.items.length) return '';
+  const head=`<div class="lbl" style="margin:14px 0 4px">미리 보기 · <b style="color:var(--ink)">${esc(r.name||'회사 이름 없음')}</b> ${r.ex?'(이미 있는 회사)':'(새 회사)'} · ${r.items.length}건</div>`;
+  const rowsH=r.items.map(it=>{const [y,m,d]=it.date.split('-').map(Number);return `<div style="display:grid;grid-template-columns:28% 18% 28% 26%;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px"><span>${m}월 ${d}일</span><span class="sub">${esc(it.memo||(it.type==='in'?'입금':'사용'))}</span><span class="${it.type==='in'?'blue':''}" style="text-align:right">${sign(it.type,it.amount)}</span><span class="b ${it.ok?'':'red'}" style="text-align:right">${won(it.bal)}</span></div>`}).join('');
+  const warn=[];
+  if(r.ex) warn.push(`'${esc(r.ex.name)}'에 이미 기록이 있어요. 지금 남은 금액 ${won(balOf(r.ex.id))}에 이어서 넣어요.`);
+  if(r.items.some(it=>!it.ok)) warn.push('빨간 줄은 손으로 쓴 남은 금액과 계산이 달라요. 글을 확인해 주세요.');
+  if(r.bad.length) warn.push(`못 읽은 줄 ${r.bad.length}개: ${r.bad.map(esc).join(' / ')}`);
+  return head+rowsH+`<div class="ln big"><span>남은 금액</span><span>${won(r.bal)}</span></div>`+(warn.length?`<div class="warn stop">${warn.join('<br>')}</div>`:'')+
+    `<button class="pb" id="impok" style="margin-top:12px" ${r.name&&r.items.length?'':'disabled'}>${esc(r.name)}${r.ex?'에':' 만들고'} ${r.items.length}건 넣기</button>`;
+}
+function vImp(){
+  return `<div class="top"><button id="bk">‹ 처음으로</button></div><div class="card pad">
+  <div class="b" style="font-size:20px">옛날 장부 옮기기</div><div class="warn" style="margin:4px 0 12px">Claude가 만들어 준 글을 그대로 붙여넣으세요</div>
+  <textarea id="itext" style="width:100%;height:150px;border:none;background:var(--gray);border-radius:12px;padding:12px;font-size:15px;font-family:inherit;line-height:1.5;outline:none;resize:vertical" placeholder="회사 이름\n9/22 +160000 129000\n10/6 -28000 101000">${esc(v.text||'')}</textarea>
+  <div id="iprev">${impPreview()}</div></div>`;
+}
+function bindImpOk(){
+  const b=$('impok'); if(!b) return;
+  b.onclick=async()=>{
+    const r=parseImport(v.text); if(!r.name||!r.items.length) return;
+    b.classList.add('busy');
+    try{
+      let cid=r.ex?r.ex.id:null;
+      if(!cid){ const ref=await addDoc(collection(db,'ledgerCompanies'),{name:r.name,ts:Date.now()}); cid=ref.id; }
+      const base=Date.now();
+      for(let i=0;i<r.items.length;i++){const it=r.items[i];
+        await addDoc(collection(db,'ledgerEntries'),{cid,type:it.type,amount:it.amount,memo:it.memo,date:it.date,ts:base+i,edits:[],deleted:false,imported:true});}
+      stack=[{name:'home'}]; v={name:'company',cid}; render(); toast(`${r.items.length}건을 넣었어요`);
+    }catch(err){ b.classList.remove('busy'); fail(err); }
+  };
+}
+function bImp(){
+  const t=$('itext');
+  t.oninput=()=>{v.text=t.value;$('iprev').innerHTML=impPreview();bindImpOk();};
+  bindImpOk();
+}
+
+/* ===== 11. 손님 확인 (아래에서 올라오는 창, 회사 비밀번호) ===== */
+function keypad(id,{left='나중에'}={}){return `<div class="dots" id="${id}d"><i></i><i></i><i></i><i></i></div><div class="warn stop" id="${id}m" style="min-height:18px"></div>
+  <div class="keys" style="max-width:320px;margin:8px auto 0">${[1,2,3,4,5,6,7,8,9].map(n=>`<button data-p="${n}">${n}</button>`).join('')}<button data-p="x" style="font-size:15px">${left}</button><button data-p="0">0</button><button data-p="del" style="font-size:15px">지우기</button></div>`;}
+function bindKeypad(id,onDone,onLeft){let code='';const dots=()=>$(id+'d').querySelectorAll('i').forEach((d,i)=>d.classList.toggle('on',i<code.length));
+  $('sheet').querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{const k=b.dataset.p;if(k==='x'){onLeft&&onLeft();return;}if(k==='del'){code=code.slice(0,-1);dots();return;}
+    if(code.length>=4)return;code+=k;dots();$(id+'m').textContent='';if(code.length===4){const c=code;code='';setTimeout(()=>{dots();onDone(c,t=>{$(id+'m').textContent=t;});},120);}});}
+function sheet(h){$('modal').classList.add('bottom');modal(h);}
+function closeSheet(){closeModal();$('modal').classList.remove('bottom');}
+function confirmSheet(eid,fresh){
+  const e=S.entries.find(x=>x.id===eid); if(!e) return; const c=comp(e.cid); if(!c) return;
+  const row=rows(e.cid).find(x=>x.id===eid), bal=row?row.bal:balOf(e.cid);
+  const done=async()=>{try{await updateDoc(doc(db,'ledgerEntries',eid),{confirmedAt:new Date().toISOString()});closeSheet();toast('손님 확인 완료');}catch(err){closeSheet();fail(err);}};
+  if(!c.pin){ // 처음: 손님이 비밀번호 정하기
+    const step=(first)=>{sheet(`<div class="b" style="font-size:19px">남은 금액 ${won(bal)} 맞나요?</div><div class="sub" style="margin-top:6px">${esc(c.name)} 비밀번호가 아직 없어요.<br>손님이 ${first?'한 번 더 눌러 주세요':'쓸 비밀번호 4자리를 정해 주세요'}</div>${keypad('cf')}`);
+      bindKeypad('cf',async(code,msg)=>{if(!first)return step(code);if(code!==first){step();setTimeout(()=>$('cfm').textContent='두 번 누른 번호가 달라요. 다시 정해 주세요',0);return;}
+        try{await updateDoc(doc(db,'ledgerCompanies',c.id),{pin:code});await done();}catch(err){closeSheet();fail(err);}},closeSheet);};
+    return step();
+  }
+  sheet(`<div class="b" style="font-size:19px">남은 금액 ${won(bal)} 맞나요?</div><div class="sub" style="margin-top:6px">${fresh?`오늘 사용 ${won(e.amount)} · `:''}손님이 ${esc(c.name)} 비밀번호를 눌러 주세요</div>${keypad('cf')}`);
+  bindKeypad('cf',(code,msg)=>{if(code===c.pin)done();else msg('비밀번호가 달라요');},closeSheet);
+}
+
+/* ===== 12. 사장님 관리 (사장님 비밀번호 따로) ===== */
+function openAdmin(){
+  const a=S.admin;
+  if(!a||!a.adminPin){
+    const step=(first)=>{sheet(`<div class="b" style="font-size:19px">사장님 비밀번호 정하기</div><div class="sub" style="margin-top:6px">${first?'한 번 더 눌러 주세요':'매장 비밀번호와 다른 4자리로 정해 주세요'}</div>${keypad('ad',{left:'취소'})}`);
+      bindKeypad('ad',async(code,msg)=>{if(!first)return step(code);if(code!==first){step();setTimeout(()=>$('adm').textContent='두 번 누른 번호가 달라요',0);return;}
+        try{await setDoc(doc(db,'ledgerCompanies','_admin'),{adminPin:code,ts:Date.now()});closeSheet();go({name:'admin'});toast('사장님 비밀번호를 정했어요');}catch(err){closeSheet();fail(err);}},closeSheet);};
+    return step();
+  }
+  sheet(`<div class="b" style="font-size:19px">사장님 관리</div><div class="sub" style="margin-top:6px">사장님 비밀번호를 눌러 주세요</div>${keypad('ad',{left:'취소'})}`);
+  bindKeypad('ad',(code,msg)=>{if(code===a.adminPin){closeSheet();go({name:'admin'});}else msg('비밀번호가 달라요');},closeSheet);
+}
+function vAdmin(){
+  const list=[...S.companies].sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+  const need=S.entries.filter(needOf).sort((a,b)=>a.date<b.date?1:-1);
+  return `<div class="top"><button id="bk">‹ 처음으로</button><span class="sub" style="font-size:14px">사장님 관리</span></div>
+  <div class="card pad"><div class="b" style="font-size:20px;margin-bottom:4px">회사 비밀번호</div><div class="warn" style="margin-bottom:8px">손님이 잊어버리면 여기서 보고 알려주세요</div>
+  ${list.map(c=>`<div class="ln" style="border-bottom:1px solid var(--line);padding:12px 0"><span>${esc(c.name)}</span><span style="display:flex;gap:12px;align-items:center"><b style="font-size:19px;letter-spacing:2px">${c.pin?esc(c.pin):'<span class="sub" style="font-size:15px;letter-spacing:0">미정</span>'}</b><button class="sub" style="font-size:13px" data-pc="${c.id}">바꾸기</button></span></div>`).join('')||'<div class="sub">아직 등록한 회사가 없어요</div>'}</div>
+  <div class="card pad"><div class="b" style="margin-bottom:6px">확인 필요 모아보기</div>
+  ${need.map(e=>{const c=comp(e.cid);const [y,m,d]=e.date.split('-').map(Number);return c?`<button class="ln" style="width:100%" data-gc="${c.id}"><span>${esc(c.name)} · ${m}/${d} -${num(e.amount)}원</span><span class="yel">확인 필요</span></button>`:''}).join('')||'<div class="sub">확인 안 된 기록이 없어요</div>'}</div>
+  <button class="link" id="adpin" style="font-size:13px">사장님 비밀번호 바꾸기</button>`;
+}
+function bAdmin(){
+  document.querySelectorAll('[data-gc]').forEach(b=>b.onclick=()=>go({name:'company',cid:b.dataset.gc}));
+  document.querySelectorAll('[data-pc]').forEach(b=>b.onclick=()=>{const c=comp(b.dataset.pc);
+    sheet(`<div class="b" style="font-size:19px">${esc(c.name)} 새 비밀번호</div><div class="sub" style="margin-top:6px">새 4자리를 눌러 주세요</div>${keypad('pc',{left:'취소'})}`);
+    bindKeypad('pc',async code=>{try{await updateDoc(doc(db,'ledgerCompanies',c.id),{pin:code});closeSheet();toast(`${c.name} 비밀번호를 ${code}(으)로 바꿨어요`);}catch(err){closeSheet();fail(err);}},closeSheet);});
+  $('adpin').onclick=()=>{sheet(`<div class="b" style="font-size:19px">사장님 비밀번호 바꾸기</div><div class="sub" style="margin-top:6px">새 4자리를 눌러 주세요</div>${keypad('np',{left:'취소'})}`);
+    bindKeypad('np',async code=>{try{await setDoc(doc(db,'ledgerCompanies','_admin'),{adminPin:code,ts:Date.now()});closeSheet();toast('사장님 비밀번호를 바꿨어요');}catch(err){closeSheet();fail(err);}},closeSheet);};
+}
+
 /* ===== 그리기 ===== */
-const VIEWS={home:[vHome,bHome],all:[vAll,null],company:[vCompany,bCompany],use1:[vUse1,bUse1],use2:[vUse2,bUse2],dep:[vDep,bDep],edit:[vEdit,bEdit],new:[vNew,bNew]};
+const VIEWS={home:[vHome,bHome],all:[vAll,null],company:[vCompany,bCompany],use1:[vUse1,bUse1],use2:[vUse2,bUse2],dep:[vDep,bDep],edit:[vEdit,bEdit],new:[vNew,bNew],imp:[vImp,bImp],admin:[vAdmin,bAdmin]};
 function render(soft){
   if(!unlocked) return;
   const ae=document.activeElement;
-  if(soft&&ae&&ae.tagName==='INPUT'){ if(v.name==='home'){ const r=$('resbox'); if(r){r.innerHTML=resHtml();bindRes();} } return; } // 입력 중엔 화면 유지
+  if(soft&&ae&&(ae.tagName==='INPUT'||ae.tagName==='TEXTAREA')){ if(v.name==='home'){ const r=$('resbox'); if(r){r.innerHTML=resHtml();bindRes();} } return; } // 입력 중엔 화면 유지
   const [vf,bf]=VIEWS[v.name]||VIEWS.home;
   $('app').innerHTML=vf();
   const bk=$('bk'); if(bk) bk.onclick=back;
   document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>go({name:'company',cid:b.dataset.c}));
   if(bf) bf();
 }
-$('modal').onclick=e=>{if(e.target===$('modal'))closeModal()};
+$('modal').onclick=e=>{if(e.target===$('modal'))closeSheet()};
 </script>
 </body>
 </html>

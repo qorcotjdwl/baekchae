@@ -288,6 +288,7 @@ mark{background:var(--ink);color:#fff;border-radius:3px;padding:0 2px}
 .dsfs-p{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;overflow:auto}.dsfs-p img{max-width:100%;max-height:100%;object-fit:contain}
 .dsfs-a{position:absolute;top:50%;transform:translateY(-50%);background:none;border:none;color:#fff;font-size:44px;padding:8px}.dsfs-a.l{left:4px}.dsfs-a.r{right:4px}
 .dsfs-x{margin:12px 16px 20px;background:#fff;color:#111;border:none;border-radius:14px;padding:14px;font-size:17px;font-weight:800;font-family:inherit}
+.hoseg{display:flex;gap:6px;margin-top:8px;font-family:'Noto Sans KR',sans-serif}.hoseg button{flex:1;padding:10px 0;border-radius:10px;border:1.5px solid #1f1b16;background:#fff;color:#1f1b16;font-weight:700;font-size:14px;font-family:inherit}.hoseg button.on{background:#1f1b16;color:#fff}
 .pbadge{display:inline-block;background:#111;color:#fff;padding:4px 10px;border-radius:6px;font-size:13px;font-weight:700;margin-bottom:8px}
 .pmseg{display:flex;gap:4px;flex:none}.pmseg button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:600;color:var(--sub)}.pmseg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .kcp{position:absolute;right:52px;top:16px;z-index:2;background:var(--ink);color:#fff;border:none;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
@@ -846,7 +847,7 @@ function hoCard(h){const seen=REACT.filter(([k])=>(h.re[k]||[]).length);
   ${seen.length?`<div class="seen">${seen.map(([k,e])=>e+' '+h.re[k].map(uname).join(', ')).join(' · ')}</div>`:'<div class="seen">아직 아무도 확인 안 함</div>'}</div>`;}
 /* 어제+오늘 인수인계 (마감 인수인계는 다음 날 아침에 보니까 어제 것도 같이) */
 /* 오후 6시 이후(새벽 5시 전 포함)에 쓴 인수인계는 다음 날 인수인계. 마감 넘기기는 그날 그대로 */
-const hoTgt=h=>{if(h.handoff)return h.date;const hr=new Date(h.at).getHours();return (hr>=18||hr<S.settings.cutoff)?addDays(h.date,1):h.date};
+const hoTgt=h=>{if(h.handoff)return h.date;if(h.for==='today')return h.date;if(h.for==='tomorrow')return addDays(h.date,1);const hr=new Date(h.at).getHours();return (hr>=18||hr<S.settings.cutoff)?addDays(h.date,1):h.date};
 const hosFor=date=>S.handovers.filter(h=>hoTgt(h)===date);
 const hosAround=date=>S.handovers.filter(h=>hoTgt(h)===date||h.date===date);
 const hoUnseen=date=>hosFor(date).filter(h=>h.by!==myId&&!(h.re.ok||[]).includes(myId));
@@ -871,12 +872,19 @@ function paperEntry(h){const ok=h.re.ok||[],mine=ok.includes(myId),tg=hoTgt(h);
   <div class="pbar"><button class="pc ${mine?'on':''}" data-h="${h.id}" data-k="ok">✓ 확인${ok.length?' '+ok.length:''}</button>
   <span class="pwho">${ok.length?ok.map(uname).map(esc).join(' · '):'아직 아무도 확인 안 함'}</span>
   <button class="ped" data-edit="${h.id}">고치기</button></div></div>`;}
+/* 인수인계 쓸 때 오늘/내일 고르기 (처음엔 지금 시각 기준: 오후 6시 이후·새벽은 내일) */
+let hoPick=null;
+const hoAuto=()=>{const hr=new Date().getHours();return (hr>=18||hr<S.settings.cutoff)?'tomorrow':'today'};
+const hoSel=()=>hoPick||hoAuto();
+function hoSeg(){const sel=hoSel(),t=parse(addDays(viewDate,1));
+  return `<div class="hoseg"><button class="${sel==='today'?'on':''}" data-hofor="today">오늘 인수인계</button><button class="${sel==='tomorrow'?'on':''}" data-hofor="tomorrow">내일 인수인계 (${t.getMonth()+1}/${t.getDate()} ${DOWS[t.getDay()]})</button></div>`;}
 function renderPaper(d,dow,hos){
   return `<div class="paper"><div class="ptop"><button id="back">‹ 목록</button><span>백채 근무일지 · 성지길점</span></div>
   <div class="phead"><h1>인수인계</h1><div>${d.getFullYear()}. ${d.getMonth()+1}. ${d.getDate()} (${DOW[dow]})</div></div>
   ${hos.map(paperEntry).join('')}
   <div class="pw"><textarea id="hotext" rows="3" placeholder="여기에 이어서 적기…"></textarea>
-  <div class="pgo"><span>적으면 내 이름이 자동으로 붙어요</span><button id="hoadd">남기기</button></div></div></div>`;}
+  ${hoSeg()}
+  <div class="pgo"><span>${hoPick?'적으면 내 이름이 자동으로 붙어요':`지금은 오후 6시 ${hoAuto()==='tomorrow'?'이후라 \'내일\'':'전이라 \'오늘\''}로 골라져 있어요`}</span><button id="hoadd">남기기</button></div></div></div>`;}
 /* 체크 항목 한 줄 (청소·근무 공통) */
 function itemRow(t,r,cmts,o={}){const open=openCmt.has(t.id);
   return `<div class="task ${r?'done':''}" id="t_${t.id}"><div class="top">
@@ -1026,7 +1034,9 @@ function bindDay(){
     const mine=(h.re[k]||[]).includes(myId);updateDoc(doc(db,'handovers',h.id),{['re.'+k]:mine?arrayRemove(myId):arrayUnion(myId)}).catch(fail);});
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editHandover(b.dataset.edit));
   const ha=$('hoadd');if(ha)ha.onclick=()=>{const t=$('hotext').value.trim();if(!t)return;
-    addDoc(collection(db,'handovers'),{date:viewDate,text:t,by:myId,at:serverTimestamp(),edits:[],re:{}}).then(()=>toast('인수인계를 남겼어요')).catch(fail);$('hotext').value='';};
+    const f=hoSel();hoPick=null;
+    addDoc(collection(db,'handovers'),{date:viewDate,text:t,by:myId,at:serverTimestamp(),edits:[],re:{},for:f}).then(()=>toast(f==='tomorrow'?'내일 인수인계로 남겼어요':'오늘 인수인계로 남겼어요')).catch(fail);$('hotext').value='';};
+  document.querySelectorAll('[data-hofor]').forEach(b=>b.onclick=()=>{hoPick=b.dataset.hofor;const k=$('hotext')?$('hotext').value:'';render();if($('hotext'))$('hotext').value=k;});
 }
 function editHandover(id){
   const h=S.handovers.find(x=>x.id===id);

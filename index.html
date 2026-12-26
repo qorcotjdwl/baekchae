@@ -64,7 +64,10 @@ header .me{font-size:13px;opacity:.85;background:none;border:1px solid #fff4;col
 .task .who{font-size:12px;color:var(--green);font-weight:700;text-align:right}
 .task .must{font-size:10px;background:var(--red2);color:var(--red);padding:1px 6px;border-radius:6px;margin-left:4px;font-weight:700}
 .task .tip{font-size:12.5px;color:var(--sub);margin:8px 0 0 36px;line-height:1.55;display:none;white-space:pre-line}
-.task.open .tip{display:block}
+.task .tip{display:block}
+.task .tip.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.task.open .tip.clamp{display:block;overflow:visible}
+.task .tipmore{display:block;border:none;background:none;margin:4px 0 0 46px;padding:4px 0;font-size:13px;font-weight:700;color:var(--ink);font-family:inherit}
 .task .cam{position:relative;overflow:hidden;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 7px;font-size:14px;cursor:pointer}
 .task .cam input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
 .task .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;border:1px solid var(--line);flex:none}
@@ -357,7 +360,7 @@ const DUTIES={
  am:[
   {id:'am_pc',name:'컴퓨터 켜기',tip:'모니터 왼쪽 아래에 버튼 있음 · 프로그램은 수동으로 켜기\n포스: 아이디·비밀번호 \'9\' 계속 누르기 → \'영업 시작\' 누른 후 시작 금액 입력 (5만원~1천원)\n※ 부팅이 느리니 다른 일 하면서 켜기\n생각대로: 로그인 누르면 끝\n아이콘 정리: 생각대로·배달의민족·쿠팡을 화면 왼쪽에 한 줄로\n음악: 크롬 유튜브로 틀기, 유튜브 음량 30~35%'},
   {id:'am_broth',name:'육수 재료 넣고 불 켜기',tip:''},
-  {id:'am_dish',name:'식기세척기 켜기',tip:'전원 → 준비 누른 후 봉 꽂고 거름망 넣기'},
+  {id:'am_dish',name:'식기세척기 켜기',tip:'봉 꽂기 → 거름망 넣기 → 전원'},
   {id:'am_rice',name:'밥하기',tip:'대접으로 쌀 4번 푼 후 2~3번 씻기\n손등 3분의 1~2가 잠기도록 물 넣고 흑미 넣기\n흑미: 물 1컵, 흑미 1컵\n※ 교대 전까지 주방에 밥 1통 여유분 유지'},
   {id:'am_order',name:'발주 품목 정리',tip:'위치 모르면 전화해서 물어보거나 오후 근무자에게 인수인계'},
   {id:'am_clean',name:'청소',tip:'의자 올리고 홀 쓸기 (창문 열고) → 대걸레 → 의자 내리고 테이블·의자 닦기\n먼지, 전날 안 닦인 곳 있나 확인'},
@@ -890,18 +893,19 @@ function renderPaper(d,dow,hos){
   ${hoSeg()}
   <div class="pgo"><span>${hoPick?'적으면 내 이름이 자동으로 붙어요':`지금은 오후 6시 ${hoAuto()==='tomorrow'?'이후라 \'내일\'':'전이라 \'오늘\''}로 골라져 있어요`}</span><button id="hoadd">남기기</button></div></div></div>`;}
 /* 체크 항목 한 줄 (청소·근무 공통) */
+const openTip=new Set();
 function itemRow(t,r,cmts,o={}){const open=openCmt.has(t.id);
-  return `<div class="task ${r?'done':''}" id="t_${t.id}"><div class="top">
+  return `<div class="task ${r?'done':''} ${openTip.has(t.id)?'open':''}" id="t_${t.id}"><div class="top">
     <button class="box" data-task="${t.id}">${r?'✓':''}</button>
     <div class="name">${t.name}${t.must?'<span class="must">매일 필수</span>':''}${t.sunday?'<span class="must">일요일</span>':''}</div>
     ${r&&r.photo?`<button class="cam" data-view="${t.id}" aria-label="사진 보기">${ICON.img}</button>`:''}
     ${r&&!o.meta?`<div class="who">${esc(uname(r.uid))}<br><span style="font-weight:400">${hm(r.at)}</span></div>`:''}
     <label class="cam" aria-label="사진 올리기">${ICON.cam}<input type="file" accept="image/*" data-cam="${t.id}"></label>
     ${cmts?`<button class="cam" data-cmt="${t.id}" aria-label="댓글">${ICON.cmt}${cmts.length?'<b class="cc">'+cmts.length+'</b>':''}</button>`:''}
-    ${t.tip?`<button class="more" data-tip="${t.id}">방법</button>`:''}</div>
+</div>
     ${o.meta?`<div class="lc">${o.meta}</div>`:''}
     ${o.warn?`<div class="stale">3일 이상 청소 안 됨</div>`:''}
-    ${t.tip?`<div class="tip">${t.tip}${o.oven?`<div class="oven">${OVEN_TIP}</div>`:''}</div>`:''}
+    ${t.tip?(()=>{const long=o.oven||t.tip.split('\n').length>2||t.tip.length>44;return `<div class="tip${long?' clamp':''}">${t.tip}${o.oven?`<div class="oven">${OVEN_TIP}</div>`:''}</div>${long?`<button class="tipmore" data-tip="${t.id}">${openTip.has(t.id)?'접기 ▴':'더 보기 ▾'}</button>`:''}`})():''}
     ${cmts&&open?`<div class="cmts">${cmts.map(hoCard).join('')}
       <textarea class="keep" id="cmt_${t.id}" placeholder="이 일에 대해 남길 말 (못 한 이유, 다음 근무자 부탁 등)"></textarea>
       <button class="btn sm full" data-cmtadd="${t.id}" style="margin-top:6px">댓글 남기기</button></div>`:''}</div>`;}
@@ -1033,7 +1037,7 @@ function bindDay(){
   document.querySelectorAll('[data-cmt]').forEach(b=>b.onclick=()=>{const id=b.dataset.cmt;openCmt.has(id)?openCmt.delete(id):openCmt.add(id);render();const ta=$('cmt_'+id);if(ta)ta.focus()});
   document.querySelectorAll('[data-cmtadd]').forEach(b=>b.onclick=()=>{const id=b.dataset.cmtadd,ta=$('cmt_'+id),t=ta.value.trim();if(!t)return;ta.value='';ta.blur();
     addDoc(collection(db,'handovers'),{date:viewDate,item:id,text:t,by:myId,at:serverTimestamp(),edits:[],re:{}}).then(()=>toast('댓글을 남겼어요 (인수인계에도 보여요)')).catch(fail);});
-  document.querySelectorAll('[data-tip]').forEach(b=>b.onclick=()=>$('t_'+b.dataset.tip).classList.toggle('open'));
+  document.querySelectorAll('[data-tip]').forEach(b=>b.onclick=()=>{const id=b.dataset.tip,on=!openTip.has(id);on?openTip.add(id):openTip.delete(id);$('t_'+id).classList.toggle('open',on);b.textContent=on?'접기 ▴':'더 보기 ▾';});
   document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const h=S.handovers.find(x=>x.id===b.dataset.h),k=b.dataset.k;
     const mine=(h.re[k]||[]).includes(myId);updateDoc(doc(db,'handovers',h.id),{['re.'+k]:mine?arrayRemove(myId):arrayUnion(myId)}).catch(fail);});
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editHandover(b.dataset.edit));

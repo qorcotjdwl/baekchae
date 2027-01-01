@@ -554,7 +554,7 @@ function ensureMonth(){
     S.attendance=snap.docs.map(d=>{const x=d.data({serverTimestamps:'estimate'});return {id:d.id,...x,at:toIso(x.at),edits:x.edits||[]}}).sort((a,b)=>a.at<b.at?-1:1);
     render();setTimeout(()=>hoNag(false),400);},fail));
   monthUnsubs.push(onSnapshot(query(collection(db,'handovers'),where('date','>=',s0),where('date','<=',e0)),snap=>{
-    S.handovers=snap.docs.map(d=>{const x=d.data({serverTimestamps:'estimate'});return {id:d.id,...x,at:toIso(x.at),edits:x.edits||[],re:x.re||{}}}).sort((a,b)=>a.at<b.at?-1:1);
+    S.handovers=snap.docs.map(d=>{const x=d.data({serverTimestamps:'estimate'});return {id:d.id,...x,at:toIso(x.at),edits:x.edits||[],re:x.re||{}}}).filter(h=>!h.deleted).sort((a,b)=>a.at<b.at?-1:1);
     hoLoaded=true;render();setTimeout(()=>hoNag(false),400);},fail));
 }
 async function cleanupPhotos(){
@@ -878,7 +878,7 @@ function paperEntry(h){const ok=h.re.ok||[],mine=ok.includes(myId),tg=hoTgt(h);
   <div class="psg">— ${esc(uname(h.by))} 씀<small>${when}${h.edits.length?' · '+esc(uname(h.edits[h.edits.length-1].by))+' 고침':''}</small></div>
   <div class="pbar"><button class="pc ${mine?'on':''}" data-h="${h.id}" data-k="ok">✓ 확인${ok.length?' '+ok.length:''}</button>
   <span class="pwho">${ok.length?ok.map(uname).map(esc).join(' · '):'아직 아무도 확인 안 함'}</span>
-  <button class="ped" data-edit="${h.id}">고치기</button></div></div>`;}
+  <button class="ped" data-edit="${h.id}">고치기</button>${(h.by===myId||isAdmin())?`<button class="ped" data-hodel="${h.id}" style="margin-left:14px">삭제</button>`:''}</div></div>`;}
 /* 인수인계 쓸 때 오늘/내일 고르기 (처음엔 지금 시각 기준: 오후 6시 이후·새벽은 내일) */
 let hoPick=null;
 const hoAuto=()=>{const hr=new Date().getHours();return (hr>=18||hr<S.settings.cutoff)?'tomorrow':'today'};
@@ -1041,10 +1041,22 @@ function bindDay(){
   document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const h=S.handovers.find(x=>x.id===b.dataset.h),k=b.dataset.k;
     const mine=(h.re[k]||[]).includes(myId);updateDoc(doc(db,'handovers',h.id),{['re.'+k]:mine?arrayRemove(myId):arrayUnion(myId)}).catch(fail);});
   document.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editHandover(b.dataset.edit));
+  document.querySelectorAll('[data-hodel]').forEach(b=>b.onclick=()=>delHandover(b.dataset.hodel));
   const ha=$('hoadd');if(ha)ha.onclick=()=>{const t=$('hotext').value.trim();if(!t)return;
     const f=hoSel();hoPick=null;
     addDoc(collection(db,'handovers'),{date:viewDate,text:t,by:myId,at:serverTimestamp(),edits:[],re:{},for:f}).then(()=>toast(f==='tomorrow'?'내일 인수인계로 남겼어요':'오늘 인수인계로 남겼어요')).catch(fail);$('hotext').value='';};
   document.querySelectorAll('[data-hofor]').forEach(b=>b.onclick=()=>{hoPick=b.dataset.hofor;const k=$('hotext')?$('hotext').value:'';render();if($('hotext'))$('hotext').value=k;});
+}
+/* 인수인계 삭제: 쓴 사람 본인 + 사장님. 기록은 남기고 화면에서만 숨김(deleted) */
+function delHandover(id){
+  const h=S.handovers.find(x=>x.id===id); if(!h) return;
+  if(!(h.by===myId||isAdmin())){toast('내가 쓴 인수인계만 지울 수 있어요');return;}
+  openSheet(`<div style="border:2px solid var(--red,#c62828);border-radius:14px;padding:18px"><div style="font-size:19px;font-weight:800;color:var(--red,#c62828)">이 인수인계를 지울까요?</div>
+    <div style="margin:10px 0 16px;font-size:14px;color:var(--sub);white-space:pre-line">${esc(h.text.length>80?h.text.slice(0,80)+'…':h.text)}\n— ${esc(uname(h.by))} 씀 · ${ampm(h.at)}\n\n지우면 되돌릴 수 없어요</div>
+    <div class="inline"><button class="btn ghost" id="dc">취소</button><button class="btn red" id="dy">지우기</button></div></div>`);
+  $('dc').onclick=closeSheet;
+  $('dy').onclick=()=>{closeSheet();document.activeElement&&document.activeElement.blur();
+    updateDoc(doc(db,'handovers',id),{deleted:true,deletedBy:myId,deletedAt:new Date().toISOString()}).then(()=>{toast('인수인계를 지웠어요');render();}).catch(fail);};
 }
 function editHandover(id){
   const h=S.handovers.find(x=>x.id===id);
@@ -1056,7 +1068,7 @@ function editHandover(id){
   $('ec').onclick=closeSheet;
   $('es').onclick=()=>{const t=$('et').value.trim();if(!t)return;
     if(t!==h.text)updateDoc(doc(db,'handovers',id),{text:t,edits:arrayUnion({by:myId,at:new Date().toISOString(),prev:h.text})}).catch(fail);closeSheet()};
-  const ed=$('ed');if(ed)ed.onclick=()=>{deleteDoc(doc(db,'handovers',id)).catch(fail);closeSheet()};
+  const ed=$('ed');if(ed)ed.onclick=()=>{closeSheet();delHandover(id);};
 }
 
 /* ===== 달력(월) ===== */

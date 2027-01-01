@@ -72,6 +72,10 @@ header .me{font-size:13px;opacity:.85;background:none;border:1px solid #fff4;col
 .task .sub{border:1.5px solid var(--ink);border-radius:10px;padding:9px 8px;font-size:13.5px;line-height:1.3;background:#fff;color:var(--ink);text-align:left;font-family:inherit}
 .task .sub.w{grid-column:1/3}
 .task .sub.on{opacity:.35;text-decoration:line-through}
+.task .submemo{margin:10px 0 0 36px;font-size:13px;font-weight:700}
+.task .sub{display:flex;align-items:center;gap:8px}
+.task .sq{width:17px;height:17px;border:2px solid #111;border-radius:5px;flex:none;font-style:normal;font-size:11px;display:flex;align-items:center;justify-content:center}
+.task .sub.on .sq{background:#111;color:#fff}
 .task .tipmore{display:block;border:none;background:none;margin:4px 0 0 46px;padding:4px 0;font-size:13px;font-weight:700;color:var(--ink);font-family:inherit}
 .task .cam{position:relative;overflow:hidden;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 7px;font-size:14px;cursor:pointer}
 .task .cam input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
@@ -913,7 +917,7 @@ function itemRow(t,r,cmts,o={}){const open=openCmt.has(t.id);
     <label class="cam" aria-label="사진 올리기">${ICON.cam}<input type="file" accept="image/*" data-cam="${t.id}"></label>
     ${cmts?`<button class="cam" data-cmt="${t.id}" aria-label="댓글">${ICON.cmt}${cmts.length?'<b class="cc">'+cmts.length+'</b>':''}</button>`:''}
 </div>
-    ${t.subs?`<div class="subs">${t.subs.map(x=>{const d=(S.tasks[viewDate]||{})[t.id+'_'+x.id];return `<button class="sub${d?' on':''}${x.name.length>9?' w':''}" data-sub="${t.id}" data-sk="${x.id}">${d?'✓ ':''}${x.name}</button>`}).join('')}</div>`:''}
+    ${t.subs?`<div class="submemo">↓ 확인한 것을 하나씩 눌러 주세요</div><div class="subs">${t.subs.map(x=>{const d=(S.tasks[viewDate]||{})[t.id+'_'+x.id];return `<button class="sub${d?' on':''}${x.name.length>9?' w':''}" data-sub="${t.id}" data-sk="${x.id}"><i class="sq">${d?'✓':''}</i>${x.name}</button>`}).join('')}</div>`:''}
     ${o.meta?`<div class="lc">${o.meta}</div>`:''}
     ${o.warn?`<div class="stale">3일 이상 청소 안 됨</div>`:''}
     ${t.tip?(()=>{const long=o.oven||t.tip.split('\n').length>2||t.tip.length>44;return `<div class="tip${long?' clamp':''}">${t.tip}${o.oven?`<div class="oven">${OVEN_TIP}</div>`:''}</div>${long?`<button class="tipmore" data-tip="${t.id}">${openTip.has(t.id)?'접기 ▴':'더 보기 ▾'}</button>`:''}`})():''}

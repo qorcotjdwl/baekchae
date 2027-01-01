@@ -293,6 +293,7 @@ mark{background:var(--ink);color:#fff;border-radius:3px;padding:0 2px}
 .dsfs-x{margin:12px 16px 20px;background:#fff;color:#111;border:none;border-radius:14px;padding:14px;font-size:17px;font-weight:800;font-family:inherit}
 .hoseg{display:flex;gap:6px;margin-top:8px;font-family:'Noto Sans KR',sans-serif}.hoseg button{flex:1;padding:10px 0;border-radius:10px;border:1.5px solid #1f1b16;background:#fff;color:#1f1b16;font-weight:700;font-size:14px;font-family:inherit}.hoseg button.on{background:#1f1b16;color:#fff}
 .pbadge{display:inline-block;background:#111;color:#fff;padding:4px 10px;border-radius:6px;font-size:13px;font-weight:700;margin-bottom:8px}
+.pwrow{width:100%;display:flex;align-items:center;gap:6px;margin-top:8px;font-size:13px;color:var(--sub)}.pwrow input{width:110px;padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;font-size:15px;text-align:right;font-family:inherit;color:var(--ink)}.pwdef{font-size:11px;border:1px solid var(--line);border-radius:6px;padding:1px 5px}
 .pmseg{display:flex;gap:4px;flex:none}.pmseg button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 9px;font-size:12px;font-weight:600;color:var(--sub)}.pmseg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .kcp{position:absolute;right:52px;top:16px;z-index:2;background:var(--ink);color:#fff;border:none;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
 .seg{display:flex;gap:6px;background:#fff;border-radius:14px;padding:5px;margin-bottom:12px}.seg button{flex:1;border:none;background:none;border-radius:10px;padding:11px 0;font-weight:700;color:var(--sub);font-size:15px}.seg button small{font-weight:500;font-size:12px}.seg button.on{background:var(--ink);color:#fff}.cmts{margin:10px 0 0 36px}.cmts .ho{margin-bottom:8px}.inline>*{min-width:0}.pgrid{display:grid;grid-template-columns:44px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:12px}.pgrid label{font-size:13px;color:var(--sub)}.pgrid input{min-width:0;width:100%;box-sizing:border-box;font-size:14px;border:1px solid var(--line);border-radius:10px;padding:9px 6px;background:#fff}.tag{font-size:11px;font-weight:700;color:var(--ink);margin-bottom:4px}
@@ -1139,7 +1140,7 @@ function dupCheck(rows){
     (r.all||r.list).forEach(dd=>{const ok=dd.pairs.filter(p=>p.in&&p.out);
       if(dd.pairs.filter(p=>p.in).length>1)issues.push({date:dd.date,uid:r.uid,i:0,t:`${uname(r.uid)} 출근 ${dd.pairs.filter(p=>p.in).length}번 — ${dd.pairs.filter(p=>p.in).map(p=>hm(p.in.at)).join(', ')} (중복 날짜)`});
       ok.forEach(p=>{const it={uid:r.uid,date:dd.date,i:dd.pairs.indexOf(p),a:new Date(p.rin||p.in.at).getTime(),b:new Date(p.rout||p.out.at).getTime(),p};mine.push(it);(byDate[dd.date]=byDate[dd.date]||[]).push(it)})});
-    mine.sort((x,y)=>x.a-y.a);for(let k=1;k<mine.length;k++){const x=mine[k-1],y=mine[k];if(y.a<x.b)issues.push({date:y.date,uid:r.uid,i:y.i,t:`${uname(r.uid)} 시간 겹침 — ${hm(x.p.in.at)}~${hm(x.p.out.at)} / ${hm(y.p.in.at)}~${hm(y.p.out.at)}`})}});
+    mine.sort((x,y)=>x.a-y.a);for(let k=1;k<mine.length;k++){const x=mine[k-1],y=mine[k];if(y.a<x.b)issues.push({date:y.date,uid:r.uid,i:y.i,t:`${uname(r.uid)} 시간 겹침 — ${hm(x.p.rin||x.p.in.at)}~${hm(x.p.rout||x.p.out.at)} / ${hm(y.p.rin||y.p.in.at)}~${hm(y.p.rout||y.p.out.at)}`})}});
   Object.entries(byDate).forEach(([date,L])=>{const pts=[...new Set(L.flatMap(x=>[x.a,x.b]))].sort((a,b)=>a-b);
     for(let k=0;k<pts.length-1;k++){const t=pts[k],on=L.filter(x=>x.a<=t&&t<x.b);
       if(new Set(on.map(x=>x.uid)).size>=3){let e=pts[k+1];while(k+1<pts.length-1&&L.filter(x=>x.a<=pts[k+1]&&pts[k+1]<x.b).length>=3){k++;e=pts[k+1]}
@@ -1154,8 +1155,8 @@ function dupCard(rows){
     <div class="t" style="font-size:12px;color:var(--sub);margin:12px 0 4px">날짜별 근무자 (누르면 펼침)</div>
     ${dates.map(date=>{const d0=parse(date),L=byDate[date].slice().sort((a,b)=>a.a-b.a),open=dupOpen.has(date),f=L[0];
       return `<button class="row" data-dopen="${date}" style="width:100%;border:none;background:none;text-align:left;font:inherit;color:inherit;padding:8px 0;display:block">
-        <div style="display:flex;justify-content:space-between;gap:8px"><span>${d0.getDate()}일 (${DOW[d0.getDay()]})</span><span class="t" style="text-align:right">${open?'⌃':`${esc(uname(f.uid))} ${hm(f.p.in.at)}~${hm(f.p.out.at)}${L.length>1?` 외 ${L.length-1}명`:''} ⌄`}</span></div>
-        ${open?L.map(x=>`<div class="t" style="padding:3px 0 0 12px">${esc(uname(x.uid))} ${hm(x.p.in.at)} ~ ${hm(x.p.out.at)}</div>`).join(''):''}</button>`}).join('')}
+        <div style="display:flex;justify-content:space-between;gap:8px"><span>${d0.getDate()}일 (${DOW[d0.getDay()]})</span><span class="t" style="text-align:right">${open?'⌃':`${esc(uname(f.uid))} ${hm(f.p.rin||f.p.in.at)}~${hm(f.p.rout||f.p.out.at)}${L.length>1?` 외 ${L.length-1}명`:''} ⌄`}</span></div>
+        ${open?L.map(x=>`<div class="t" style="padding:3px 0 0 12px">${esc(uname(x.uid))} ${hm(x.p.rin||x.p.in.at)} ~ ${hm(x.p.rout||x.p.out.at)}</div>`).join(''):''}</button>`}).join('')}
   </div>`;
 }
 function renderPay(){
@@ -1163,14 +1164,14 @@ function renderPay(){
   if(!payFrom){[payFrom,payTo]=monthRange(0)}
   const [tf,tt]=monthRange(0),[lf,lt]=monthRange(-1);
   const rows=payRows||[];
-  const sumPay=rows.reduce((a,r)=>a+Math.round(r.paidMin/60*wage),0), sumCheck=rows.reduce((a,r)=>a+r.check,0);
+  const sumPay=rows.reduce((a,r)=>a+Math.round(r.paidMin/60*wageOf(r.uid)),0), sumCheck=rows.reduce((a,r)=>a+r.check,0);
   return `<button class="back" id="payback">‹ 관리로 돌아가기</button>
   <h2 class="sech">💰 알바시간 정리</h2><div style="height:10px"></div>
   <div class="card"><h3>기간</h3>
     <div class="seg" style="background:var(--bg)"><button class="${payFrom===tf&&payTo===tt?'on':''}" data-prange="0">이번 달</button><button class="${payFrom===lf&&payTo===lt?'on':''}" data-prange="-1">지난달</button></div>
     <div class="inline"><input type="date" id="pf" value="${payFrom}" style="border:1px solid var(--line);border-radius:10px;padding:8px"><input type="date" id="pt" value="${payTo}" style="border:1px solid var(--line);border-radius:10px;padding:8px"></div>
     <button class="btn full" id="pgo" style="margin-top:10px">${payRows?'다시 계산':'계산하기'}</button>
-    <div class="inline" style="margin-top:12px;align-items:center"><label style="font-size:13px;color:var(--sub);flex:none">시급(주휴 포함)</label><input id="pw" inputmode="numeric" value="${wage}" style="border:1px solid var(--line);border-radius:10px;padding:8px"><button class="btn sm ghost" id="pws" style="flex:none">저장</button></div>
+    <div class="inline" style="margin-top:12px;align-items:center"><label style="font-size:13px;color:var(--sub);flex:none">기본 시급(주휴 포함)</label><input id="pw" inputmode="numeric" value="${wage}" style="border:1px solid var(--line);border-radius:10px;padding:8px"><button class="btn sm ghost" id="pws" style="flex:none">저장</button></div>
     <div class="t" style="font-size:12px;color:var(--sub);margin-top:8px;line-height:1.5">출근·퇴근 모두 <b>가장 가까운 정각이나 30분</b>으로 맞춰 계산해요. 예) 9시 57분 → 10시, 4시 37분 → 4시 30분. <b>아침 10시 전에 출근을 눌러도 10시</b>로 계산해요(9시, 9시 30분 → 10시). <b>딱 중간(4시 15분, 4시 45분 등)</b>이거나 출퇴근이 빠진 날은 ⚠️ 표시돼요(중간은 우선 내림으로 계산). 수정을 눌러 시간을 정하면 바로 반영돼요.</div>
     <button class="btn ghost full" id="pinfo" style="margin-top:10px">직원 주민번호·계좌번호 (내 휴대폰에만 저장)</button>
   </div>
@@ -1181,10 +1182,10 @@ function renderPay(){
     <button class="btn full" id="pcopy" style="margin-top:10px">급여 문구 복사 (카톡에 붙여넣기)</button></div>
   ${dupCard(rows)}
   ${rows.length?rows.map(r=>{const open=payOpen.has(r.uid);return `<div class="card" style="position:relative"><button class="kcp" data-kcp="${r.uid}">카톡 복붙</button>
-    <button class="tile" data-popen="${r.uid}" style="padding:0;margin:0;background:none"><span class="tx"><b>${esc(uname(r.uid))}${r.wk?'<span class="wktag">주말만</span>':''}</b><small>${r.list.length}일 · ${fmtHM(r.paidMin)} · <b style="color:var(--ink)">${won(Math.round(r.paidMin/60*wage))}</b>${r.check?` · <em>⚠️ 확인 ${r.check}일</em>`:''}</small></span><span class="ar">${open?'⌃':'⌄'}</span></button>${r.wk&&r.skipDays?`<div class="wknote">평일 근무 ${r.skipDays}일 (${fmtHM(r.skipMin)})은 계산에서 뺐어요</div>`:''}
+    <button class="tile" data-popen="${r.uid}" style="padding:0;margin:0;background:none"><span class="tx"><b>${esc(uname(r.uid))}${r.wk?'<span class="wktag">주말만</span>':''}</b><small>${r.list.length}일 · ${fmtHM(r.paidMin)} · <b style="color:var(--ink)">${won(Math.round(r.paidMin/60*wageOf(r.uid)))}</b>${r.check?` · <em>⚠️ 확인 ${r.check}일</em>`:''}</small></span><span class="ar">${open?'⌃':'⌄'}</span></button>${r.wk&&r.skipDays?`<div class="wknote">평일 근무 ${r.skipDays}일 (${fmtHM(r.skipMin)})은 계산에서 뺐어요</div>`:''}
     ${open?r.list.map(dd=>{const d0=parse(dd.date);return `<div class="row" style="align-items:flex-start;${dd.flags.length?'background:var(--red2);margin:0 -16px;padding:10px 16px':''}"><div>
       <div class="n">${d0.getMonth()+1}/${d0.getDate()} (${DOW[d0.getDay()]})${dd.edited?' <span class="t">✎ 수정됨</span>':''}</div>
-      ${dd.pairs.map((p,i)=>`<div class="t">${p.in?hm(p.in.at):'??:??'} ~ ${p.out?hm(p.out.at):'??:??'}${p.min!=null?` · ${fmtHM(p.min)}`:''}${p.rin&&(hm(p.rin)!==hm(p.in.at)||hm(p.rout)!==hm(p.out.at))?`<br>→ 계산 ${hm(p.rin)} ~ ${hm(p.rout)}`:''} <button class="btn sm ghost" style="padding:2px 8px" data-pedit="${r.uid}|${dd.date}|${i}">수정</button></div>`).join('')}
+      ${dd.pairs.map((p,i)=>`<div class="t">${p.rin?hm(p.rin):p.in?hm(p.in.at):'??:??'} ~ ${p.rout?hm(p.rout):p.out?hm(p.out.at):'??:??'}${p.paid!=null?` · ${fmtHM(p.paid)}`:p.min!=null?` · ${fmtHM(p.min)}`:''} <button class="btn sm ghost" style="padding:2px 8px" data-pedit="${r.uid}|${dd.date}|${i}">수정</button></div>`).join('')}
       ${dd.flags.length?`<div style="color:var(--red);font-size:12px;font-weight:700">⚠️ ${dd.flags.join(', ')}</div>`:''}</div>
       <div style="text-align:right"><b>${fmtHM(dd.paid)}</b>${dd.paid!==dd.min?`<div class="t" style="font-size:11px">실제 ${fmtHM(dd.min)}</div>`:''}</div></div>`}).join(''):''}
   </div>`}).join(''):'<div class="card t">이 기간에 출퇴근 기록이 없어요.</div>'}`:''}`;
@@ -1250,17 +1251,19 @@ function editStaffInfo(){
 }
 const korT=iso=>{if(!iso)return '??';const d=new Date(iso),h=d.getHours()%12||12,m=d.getMinutes();return `${h}시${m?m+'분':''}`};
 const hrs=min=>Math.round(min/60*100)/100;
+/* 사람별 시급(관리 > 시급 계산 방식). 안 정했으면 기본 시급 */
+const wageOf=uid=>{const u=S.users.find(x=>x.id===uid);return (u&&u.wage)||S.settings.wage||14000};
 function personLines(r,wage){
   const info=getInfo()[r.uid]||{}, sameMonth=payFrom.slice(0,7)===payTo.slice(0,7);
   const L=[[uname(r.uid)],['주민번호 '+(info.rrn||'')],['계좌번호 '+(info.acc||'')],[]];
   r.list.forEach(dd=>{const d0=parse(dd.date),day=(sameMonth?'':`${d0.getMonth()+1}월 `)+`${d0.getDate()}일`;
     L.push([`${day} ${dd.pairs.map(p=>`${korT(p.rin||(p.in&&p.in.at))} ~ ${korT(p.rout||(p.out&&p.out.at))}`).join(', ')}(${hrs(dd.paid)})`])});
-  L.push([],[`총 ${hrs(r.paidMin)}시간`],[],[`총 급여 ${Math.round(r.paidMin/60*wage).toLocaleString('ko-KR')}원 입니다`]);
+  L.push([],[`총 ${hrs(r.paidMin)}시간`],[],[`총 급여 ${Math.round(r.paidMin/60*wageOf(r.uid)).toLocaleString('ko-KR')}원 입니다`]);
   return L;
 }
 /* 카톡 복붙용 글 */
 function payMsg(){const wage=S.settings.wage||14000,f0=parse(payFrom),t0=parse(payTo),per=payFrom.slice(0,7)===payTo.slice(0,7)?`${f0.getMonth()+1}월`:`${f0.getMonth()+1}/${f0.getDate()}~${t0.getMonth()+1}/${t0.getDate()}`;
-  return [`${per} 백채김치찌개 급여 입니다.`,'',...payRows.map(r=>`${uname(r.uid)} ${Math.round(r.paidMin/60*wage).toLocaleString('ko-KR')}원`),'','입니다.'].join('\n');}
+  return [`${per} 백채김치찌개 급여 입니다.`,'',...payRows.map(r=>`${uname(r.uid)} ${Math.round(r.paidMin/60*wageOf(r.uid)).toLocaleString('ko-KR')}원`),'','입니다.'].join('\n');}
 function personText(r,wage){return personLines(r,wage).map(x=>x.join('')).join('\n')}
 async function copyText(t,msg){try{await navigator.clipboard.writeText(t);toast(msg);return}catch(e){}
   const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:0;left:0;opacity:0';document.body.appendChild(a);a.select();
@@ -1269,12 +1272,12 @@ async function exportPay(){
   const wage=S.settings.wage||14000;
   const sum=[['이름','근무일수','실제 근무시간','인정 시간(30분 단위)','인정 시간(시간)','시급','지급액','확인 필요 일수']];
   const det=[['이름','날짜','요일','출근','퇴근','실제 근무(분)','인정 시간(시간)','확인 필요','수정됨']];
-  payRows.forEach(r=>{sum.push([uname(r.uid)+(r.wk?' (주말만)':''),r.list.length,fmtHM(r.totalMin),fmtHM(r.paidMin),r.paidMin/60,wage,Math.round(r.paidMin/60*wage),r.check]);
+  payRows.forEach(r=>{sum.push([uname(r.uid)+(r.wk?' (주말만)':''),r.list.length,fmtHM(r.totalMin),fmtHM(r.paidMin),r.paidMin/60,wageOf(r.uid),Math.round(r.paidMin/60*wageOf(r.uid)),r.check]);
     r.list.forEach(dd=>{const d0=parse(dd.date);dd.pairs.forEach((p,i)=>det.push([uname(r.uid),dd.date,DOW[d0.getDay()],p.in?hm(p.in.at):'',p.out?hm(p.out.at):'',p.min??'',i===0?dd.paid/60:'',i===0?dd.flags.join(', '):'',dd.edited?'예':'']))})});
-  sum.push([]);sum.push(['합계','','','',payRows.reduce((a,r)=>a+r.paidMin,0)/60,'',payRows.reduce((a,r)=>a+Math.round(r.paidMin/60*wage),0),'']);
+  sum.push([]);sum.push(['합계','','','',payRows.reduce((a,r)=>a+r.paidMin,0)/60,'',payRows.reduce((a,r)=>a+Math.round(r.paidMin/60*wageOf(r.uid)),0),'']);
   const name=`백채_알바시간_${payFrom}_${payTo}`;
   const f0=parse(payFrom),t0=parse(payTo),per=payFrom.slice(0,7)===payTo.slice(0,7)?`${f0.getMonth()+1}월`:`${f0.getMonth()+1}/${f0.getDate()}~${t0.getMonth()+1}/${t0.getDate()}`;
-  const msg=[[`${per} 백채김치찌개 급여 입니다.`],[],...payRows.map(r=>[`${uname(r.uid)} ${Math.round(r.paidMin/60*wage).toLocaleString('ko-KR')}원`]),[],['입니다.']];
+  const msg=[[`${per} 백채김치찌개 급여 입니다.`],[],...payRows.map(r=>[`${uname(r.uid)} ${Math.round(r.paidMin/60*wageOf(r.uid)).toLocaleString('ko-KR')}원`]),[],['입니다.']];
   try{
     if(!window.XLSX) await new Promise((ok,no)=>{const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)});
     const wb=XLSX.utils.book_new(), used=new Set(['요약','날짜별 상세']);
@@ -1297,7 +1300,7 @@ function renderAdmin(){
   return `
   <button class="tile" id="openpay"><span class="ic">💰</span><span class="tx"><b>알바시간 정리</b><small>직원별 근무시간·알바비 계산, 엑셀 다운로드</small></span><span class="ar">›</span></button>
   <div class="card"><h3>시급 계산 방식</h3>
-    ${S.users.filter(u=>u.status==='active').map(u=>{const m=u.noPay?2:u.weekendOnly?1:0;return `<div class="row"><div><div class="n">${esc(u.name)}</div><div class="t" style="font-size:12px">${['모든 날 계산','주말(토·일)만 계산','직원 · 시간 계산 안 함'][m]}</div></div><div class="pmseg">${['모든 날','주말만','직원'].map((t,i)=>`<button class="${i===m?'on':''}" data-pm="${u.id}|${i}">${t}</button>`).join('')}</div></div>`}).join('')}
+    ${S.users.filter(u=>u.status==='active').map(u=>{const m=u.noPay?2:u.weekendOnly?1:0;return `<div class="row" style="flex-wrap:wrap"><div><div class="n">${esc(u.name)}</div><div class="t" style="font-size:12px">${['모든 날 계산','주말(토·일)만 계산','직원 · 시간 계산 안 함'][m]}</div></div><div class="pmseg">${['모든 날','주말만','직원'].map((t,i)=>`<button class="${i===m?'on':''}" data-pm="${u.id}|${i}">${t}</button>`).join('')}</div>${m===2?'':`<div class="pwrow">시급 <input inputmode="numeric" data-uw="${u.id}" value="${(u.wage||S.settings.wage||14000).toLocaleString('ko-KR')}"> 원${u.wage?'':' <span class="pwdef">기본</span>'}</div>`}</div>`}).join('')}
     <div class="t" style="font-size:12px;color:var(--sub);margin-top:6px">직원은 알바시간 정리·엑셀·시급에서 빠져요 (주말·평일 모두). 출퇴근 기록은 그대로 남아요</div></div>
   <div class="card"><h3>가입 승인 대기 <span class="cnt">${pend.length}명</span></h3>
     ${pend.length?pend.map(u=>`<div class="row"><div class="n">${esc(u.name)}</div><div class="inline" style="flex:none"><button class="btn sm ghost" data-rej="${u.id}">거절</button><button class="btn sm green" data-ok="${u.id}">승인</button></div></div>`).join(''):'<div class="t">대기 중인 신청이 없어요.</div>'}</div>
@@ -1322,6 +1325,10 @@ function renderAdmin(){
   <div class="card"><h3>내 비밀번호</h3><button class="btn ghost full" id="mypin">관리자 비밀번호 바꾸기</button></div>`;
 }
 function bindAdmin(){
+  document.querySelectorAll('[data-uw]').forEach(i=>{i.oninput=()=>{const n=parseInt(i.value.replace(/\D/g,''))||0;i.value=n?n.toLocaleString('ko-KR'):'';};
+    const save=()=>{const u=S.users.find(x=>x.id===i.dataset.uw),w=parseInt(i.value.replace(/\D/g,''))||0;if(!u||!w||w===u.wage)return;
+      updateDoc(doc(db,'users',u.id),{wage:w}).then(()=>toast(`${u.name} 시급 ${w.toLocaleString('ko-KR')}원으로 저장`)).catch(fail)};
+    i.onchange=save;i.onkeydown=e=>{if(e.key==='Enter')i.blur()};});
   document.querySelectorAll('[data-pm]').forEach(b=>b.onclick=()=>{const [id,i]=b.dataset.pm.split('|'),u=S.users.find(x=>x.id===id);if(!u)return;const m=+i;
     updateDoc(doc(db,'users',u.id),{weekendOnly:m===1,noPay:m===2}).then(()=>toast(u.name+': '+['모든 날 계산','주말만 계산','직원 · 시간 계산 안 함'][m])).catch(fail)});
   if(payView) return bindPay();

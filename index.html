@@ -67,6 +67,11 @@ header .me{font-size:13px;opacity:.85;background:none;border:1px solid #fff4;col
 .task .tip{display:block}
 .task .tip.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .task.open .tip.clamp{display:block;overflow:visible}
+.task .subcnt{font-size:12px;font-weight:700;border:1.5px solid var(--ink);border-radius:20px;padding:1px 8px;margin-left:6px;vertical-align:2px}
+.task .subs{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0 2px 36px}
+.task .sub{border:1.5px solid var(--ink);border-radius:10px;padding:9px 8px;font-size:13.5px;line-height:1.3;background:#fff;color:var(--ink);text-align:left;font-family:inherit}
+.task .sub.w{grid-column:1/3}
+.task .sub.on{opacity:.35;text-decoration:line-through}
 .task .tipmore{display:block;border:none;background:none;margin:4px 0 0 46px;padding:4px 0;font-size:13px;font-weight:700;color:var(--ink);font-family:inherit}
 .task .cam{position:relative;overflow:hidden;border:1px solid var(--line);background:#fff;border-radius:8px;padding:3px 7px;font-size:14px;cursor:pointer}
 .task .cam input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
@@ -357,6 +362,8 @@ const OVEN_TIP='3일 이상 → 오븐클리너 분무기로 닦기\n⚠ 오븐�
 
 
 /* ===== 오전·오후 근무 체크 (매장 안내문 그대로) ===== */
+const STOCK_SUBS=[{id:'meat',name:'1인분 통고기 10개 이상'},{id:'cut',name:'1인분 세절 10개 이상'},{id:'veg',name:'야채 손질'},{id:'plate',name:'고기용 앞접시 핸들링'},{id:'oil',name:'고기용 식용유'},{id:'sesame',name:'참기름'},{id:'egg',name:'계란'},{id:'tofu',name:'두부'},{id:'perilla',name:'깻잎'},{id:'garlic',name:'마늘 슬라이스'},{id:'drink',name:'음료'},{id:'alc',name:'주류'},{id:'ramen',name:'라면 사리'},{id:'dan',name:'단무지'},{id:'gim',name:'포장용 김가루 냉동실에 한 봉지 이상'},{id:'mnr',name:'미나리 소분 (1통 비면 할 것)'}];
+const STOCK_TIP="[미나리 소분]\n야채 냉장고 빨간 바구니에 든 것부터 소분하고, 다 쓰면 박스에 든 것을 빨간 바구니로 옮길 것\n무르거나 시든 것은 골라낼 것 (기준: 내가 먹기 싫은 것)\n4~5등분할 것 (약 10cm, 남자 손바닥 반 정도)\n※ 거머리가 있을 수 있으니 잘 확인하고, 물기를 최대한 털어서 소분할 것\n통이 하나 비면 소분해서 채우고, 소분이 다 끝나면 맨 위에 키친타월을 깔 것";
 const DUTIES={
  am:[
   {id:'am_pc',name:'컴퓨터 켜기',tip:'모니터 왼쪽 아래에 버튼 있음 · 프로그램은 수동으로 켜기\n포스: 아이디·비밀번호 \'9\' 계속 누르기 → \'영업 시작\' 누른 후 시작 금액 입력 (5만원~1천원)\n※ 부팅이 느리니 다른 일 하면서 켜기\n생각대로: 로그인 누르면 끝\n아이콘 정리: 생각대로·배달의민족·쿠팡을 화면 왼쪽에 한 줄로\n음악: 크롬 유튜브로 틀기, 유튜브 음량 30~35%'},
@@ -364,7 +371,7 @@ const DUTIES={
   {id:'am_dish',name:'식기세척기 켜기',tip:'봉 꽂기 → 거름망 넣기 → 전원'},
   {id:'am_rice',name:'밥하기',tip:'대접으로 쌀 4번 푼 후 2~3번 씻기\n손등 3분의 1~2가 잠기도록 물 넣고 흑미 넣기\n흑미: 물 1컵, 흑미 1컵\n※ 교대 전까지 주방에 밥 1통 여유분 유지'},
   {id:'am_order',name:'발주 품목 정리',tip:'위치 모르면 전화해서 물어보거나 오후 근무자에게 인수인계'},
-  {id:'am_clean',name:'청소',tip:'의자 올리고 홀 쓸기 (창문 열고) → 대걸레 → 의자 내리고 테이블·의자 닦기\n먼지, 전날 안 닦인 곳 있나 확인'},
+  {id:'am_clean',name:'청소',tip:'전체적으로 쓸고, 사이드와 가스배관 쪽을 잘 쓸 것\n쓸면서 의자 정리하고, 테이블이 잘 닦여 있는지 확인할 것'},
   {id:'am_gim',name:'홀 김가루 채우기',tip:'채운 김가루는 수저통 옆에 세팅할 것'},
   {id:'am_egg',name:'계란',tip:'소금 3분의1 넣고 계란 6개'},
   {id:'am_tofu',name:'두부',tip:''},
@@ -373,12 +380,13 @@ const DUTIES={
   {id:'am_danmuji',name:'단무지 세팅',tip:'셀프존에 꺼내두면 됨\n리필: 막걸리 옆 여유분을 단무지 통 2개에 소분'},
   {id:'am_jjigae',name:'김치찌개 준비',tip:'1인분 전부, 2인분 18개, 3인분 8개\n4인분 주문: 새로 만들거나 2인분+2인분 또는 3인분+1인분\n육수 물 끓으면 찌개 미리 끓이기 (2인분 4개, 3인분 2개)'},
   {id:'am_meat',name:'고기 1인분 소분',tip:'통고기 12~15개 유지, 세절 1인분 12개 이상 유지\n고기 한 팩 약 350g → 170g 초반으로 소분하면 나머지는 체크 안 하고 넣어도 됨'},
+  {id:'am_stock',name:'재료 확인',subs:STOCK_SUBS,tip:STOCK_TIP},
  ],
  pm:[
   {id:'pm_jjigae',name:'찌개 만들기',tip:'1인분 전부, 2인분 18개 이상, 3인분 8개 이상\n부족하면 만들기'},
   {id:'pm_rice',name:'밥',tip:'주방에 새 밥 한 통 있나 확인 → 7시 30분까지 한 통 유지\n밥이 떨어지면 앞 \'각시보쌈\'에 3인분 양푼 가지고 가서 밥 빌려달라고 하기\n(언제 돌려드릴지 물어보고 다음 근무자에게 인수인계)'},
   {id:'pm_side',name:'고기 반찬 만들기',tip:'고기 반찬 5개씩 만들기'},
-  {id:'pm_stock',name:'재료 확인',tip:'1인분 통고기 10개 이상, 1인분 세절 10개 이상\n계란, 두부, 깻잎, 마늘슬라이스, 주류, 라면사리, 단무지\n홀 김가루 5개 이상, 포장용 김가루 냉동실에 한 봉지 이상'},
+  {id:'pm_stock',name:'재료 확인',subs:STOCK_SUBS,tip:STOCK_TIP},
  ],
  cl:[
   {id:'cl_dish',name:'설거지',tip:'틈틈이 시간 날 때마다 하기\n다 마친 후 싱크대 정리, 짬통 바구니 헹구기 (왼쪽 싱크대도)'},
@@ -899,12 +907,13 @@ const openTip=new Set();
 function itemRow(t,r,cmts,o={}){const open=openCmt.has(t.id);
   return `<div class="task ${r?'done':''} ${openTip.has(t.id)?'open':''}" id="t_${t.id}"><div class="top">
     <button class="box" data-task="${t.id}">${r?'✓':''}</button>
-    <div class="name">${t.name}${t.must?'<span class="must">매일 필수</span>':''}${t.sunday?'<span class="must">일요일</span>':''}</div>
+    <div class="name">${t.name}${t.subs?`<span class="subcnt">${t.subs.filter(x=>(S.tasks[viewDate]||{})[t.id+'_'+x.id]).length}/${t.subs.length}</span>`:''}${t.must?'<span class="must">매일 필수</span>':''}${t.sunday?'<span class="must">일요일</span>':''}</div>
     ${r&&r.photo?`<button class="cam" data-view="${t.id}" aria-label="사진 보기">${ICON.img}</button>`:''}
     ${r&&!o.meta?`<div class="who">${esc(uname(r.uid))}<br><span style="font-weight:400">${hm(r.at)}</span></div>`:''}
     <label class="cam" aria-label="사진 올리기">${ICON.cam}<input type="file" accept="image/*" data-cam="${t.id}"></label>
     ${cmts?`<button class="cam" data-cmt="${t.id}" aria-label="댓글">${ICON.cmt}${cmts.length?'<b class="cc">'+cmts.length+'</b>':''}</button>`:''}
 </div>
+    ${t.subs?`<div class="subs">${t.subs.map(x=>{const d=(S.tasks[viewDate]||{})[t.id+'_'+x.id];return `<button class="sub${d?' on':''}${x.name.length>9?' w':''}" data-sub="${t.id}" data-sk="${x.id}">${d?'✓ ':''}${x.name}</button>`}).join('')}</div>`:''}
     ${o.meta?`<div class="lc">${o.meta}</div>`:''}
     ${o.warn?`<div class="stale">3일 이상 청소 안 됨</div>`:''}
     ${t.tip?(()=>{const long=o.oven||t.tip.split('\n').length>2||t.tip.length>44;return `<div class="tip${long?' clamp':''}">${t.tip}${o.oven?`<div class="oven">${OVEN_TIP}</div>`:''}</div>${long?`<button class="tipmore" data-tip="${t.id}">${openTip.has(t.id)?'접기 ▴':'더 보기 ▾'}</button>`:''}`})():''}
@@ -1022,6 +1031,13 @@ function bindDay(){
       setDoc(dayRef(),{tasks:{[id]:deleteField()}},{merge:true}).catch(fail);
       if(cur.photo) deleteDoc(doc(db,'photos',viewDate+'_'+id)).catch(()=>{}); }
     else setDoc(dayRef(),{tasks:{[id]:{uid:myId,at:new Date().toISOString()}}},{merge:true}).catch(fail);});
+  document.querySelectorAll('[data-sub]').forEach(b=>b.onclick=()=>{
+    const pid=b.dataset.sub,t=ALL_ITEMS().find(x=>x.id===pid),key=pid+'_'+b.dataset.sk,T=S.tasks[viewDate]||{},cur=T[key];
+    if(cur&&cur.uid!==myId&&!isAdmin()){toast(uname(cur.uid)+'님이 체크한 항목이에요');return}
+    const up={},now={uid:myId,at:new Date().toISOString()};
+    if(cur){up[key]=deleteField(); if(T[pid]&&T[pid].auto) up[pid]=deleteField();}
+    else{up[key]=now; if(!T[pid]&&t.subs.every(x=>x.id===b.dataset.sk||T[pid+'_'+x.id])) up[pid]={...now,auto:true};}
+    setDoc(dayRef(),{tasks:up},{merge:true}).catch(fail);});
   document.querySelectorAll('input[data-cam]').forEach(inp=>{
     inp.onclick=e=>{const cur=(S.tasks[viewDate]||{})[inp.dataset.cam];
       if(cur&&cur.uid!==myId&&!isAdmin()){e.preventDefault();toast(uname(cur.uid)+'님이 체크한 항목이에요')}};
